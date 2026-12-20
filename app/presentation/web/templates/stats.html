@@ -1,135 +1,56 @@
 {% extends "base.html" %}
-{% block title %}Meu Desempenho{% endblock %}
+{% block title %}Desempenho{% endblock %}
 {% block content %}
-
-<h1 style="font-size:1.5rem;margin-bottom:1.5rem;">📊 Desempenho de <span style="color:var(--brand-primary-light)">{{ user.username }}</span></h1>
-
-<!-- Cards gerais -->
-<div class="stats-grid">
-  <div class="stat-card">
-    <div class="big">{{ stats.overall_pct }}%</div>
-    <div class="lbl">Acerto Geral</div>
-  </div>
-  <div class="stat-card">
-    <div class="big">{{ stats.overall_correct }}</div>
-    <div class="lbl">Questões Corretas</div>
-  </div>
-  <div class="stat-card">
-    <div class="big">{{ stats.overall_total }}</div>
-    <div class="lbl">Total Respondidas</div>
-  </div>
-  <div class="stat-card">
-    <div class="big">{{ stats.attempts_count }}</div>
-    <div class="lbl">Simulados Feitos</div>
-  </div>
+<header class="study-page-title">
+  <p class="study-kicker">PAINEL DE DESEMPENHO</p>
+  <h1>Como vai teu estudo</h1>
+  <p>Respostas do banco de questões e dos simulados finalizados, em um só lugar.</p>
+</header>
+<div class="study-metrics">
+  <div class="study-card"><span>Aproveitamento</span><strong>{% if progress.pct is not none %}{{ progress.pct }}%{% else %}—{% endif %}</strong><small>{{ progress.correct }} acertos</small></div>
+  <div class="study-card"><span>Respostas registradas</span><strong>{{ progress.total }}</strong><small>Não inclui questões em branco</small></div>
+  <div class="study-card"><span>Simulados concluídos</span><strong>{{ attempts_count }}</strong><small><a href="#historico">Ver histórico →</a></small></div>
 </div>
-
-{% if stats.by_subject %}
-<div class="section-title">Acerto por Disciplina</div>
-<div class="card" style="margin-bottom:2rem;">
-  <div class="bar-chart">
-    {% for s in stats.by_subject | sort(attribute='pct') %}
-    {% if s.subject_id %}
-    <div class="bar-row">
-      <div class="bar-name" title="{{ s.name }}">{{ s.name }}</div>
-      <div class="bar-track">
-        <div class="bar-fill {% if s.pct >= 70 %}good{% elif s.pct >= 50 %}ok{% else %}bad{% endif %}"
-             style="width:{{ s.pct }}%"></div>
+<section class="study-panel study-section" id="ritmo" aria-labelledby="week-title">
+  <p class="study-kicker">CONSISTÊNCIA</p><h2 id="week-title">Últimos 7 dias</h2>
+  <p>{{ progress.week_total }} respostas neste período.</p>
+  <div class="study-week">
+    {% for day in progress.week %}
+      <div class="study-day{% if day.today %} is-today{% endif %}" aria-label="{{ day.label }} {{ day.date }}: {{ day.count }} questões">
+        <span class="study-day-count">{{ day.count }}</span>
+        <span class="study-day-track"><span style="height:{{ day.height }}%"></span></span>
+        <strong>{{ day.label }}</strong><small>{{ day.date }}</small>
       </div>
-      <div class="bar-pct {% if s.pct >= 70 %}good{% elif s.pct >= 50 %}ok{% else %}bad{% endif %}"
-           style="color:{% if s.pct >= 70 %}var(--brand-success){% elif s.pct >= 50 %}var(--brand-warning){% else %}var(--brand-danger){% endif %}">
-        {{ s.pct }}%
-      </div>
-    </div>
-    {% endif %}
     {% endfor %}
   </div>
-</div>
-
-<div class="section-title">Detalhe por Disciplina</div>
-<div style="overflow-x:auto;margin-bottom:2rem;">
-  <table style="width:100%;border-collapse:collapse;font-size:0.875rem;">
-    <thead>
-      <tr style="color:var(--text-muted);text-align:left;border-bottom:1px solid var(--border);">
-        <th style="padding:0.5rem 0.75rem;">Disciplina</th>
-        <th style="padding:0.5rem 0.75rem;text-align:center;">Respondidas</th>
-        <th style="padding:0.5rem 0.75rem;text-align:center;">Acertos</th>
-        <th style="padding:0.5rem 0.75rem;text-align:center;">Acerto %</th>
-        <th style="padding:0.5rem 0.75rem;text-align:center;">Ação</th>
-      </tr>
-    </thead>
-    <tbody>
-      {% for s in stats.by_subject %}
-      {% if s.subject_id %}
-      <tr style="border-bottom:1px solid var(--border);">
-        <td style="padding:0.65rem 0.75rem;font-weight:500;">{{ s.name }}</td>
-        <td style="padding:0.65rem 0.75rem;text-align:center;color:var(--text-secondary);">{{ s.total }}</td>
-        <td style="padding:0.65rem 0.75rem;text-align:center;color:var(--brand-success);">{{ s.correct }}</td>
-        <td style="padding:0.65rem 0.75rem;text-align:center;font-weight:700;
-            color:{% if s.pct >= 70 %}var(--brand-success){% elif s.pct >= 50 %}var(--brand-warning){% else %}var(--brand-danger){% endif %}">
-          {{ s.pct }}%
-        </td>
-        <td style="padding:0.65rem 0.75rem;text-align:center;">
-          <a href="/quiz/subject/{{ s.subject_id }}" class="btn btn-ghost" style="font-size:0.78rem;padding:0.3rem 0.6rem;">Treinar</a>
-        </td>
-      </tr>
-      {% endif %}
-      {% endfor %}
-    </tbody>
-  </table>
-</div>
-{% else %}
-<div class="empty-state">
-  <div class="emoji">🎯</div>
-  <p>Você ainda não fez nenhum simulado.<br>Comece agora no dashboard!</p>
-  <a href="/" class="btn btn-primary" style="margin-top:1rem;">Ir para o Dashboard</a>
-</div>
-{% endif %}
-
-{% if stats.by_topic %}
-<div class="section-title">📌 Desempenho por Tópico (Conteúdo)</div>
-<div class="card" style="margin-bottom:2rem;">
-  {% if stats.by_topic | length > 15 %}
-  <div style="font-size:0.8rem;color:var(--text-muted);margin-bottom:0.75rem;">Exibindo os 15 tópicos com menor acerto.</div>
-  {% endif %}
-  <div class="bar-chart">
-    {% for t in stats.by_topic[:15] %}
-    <div class="bar-row">
-      <div class="bar-name" title="{{ t.topic }}">{{ t.topic[:45] }}{% if t.topic|length > 45 %}…{% endif %}</div>
-      <div class="bar-track">
-        <div class="bar-fill {% if t.pct >= 70 %}good{% elif t.pct >= 50 %}ok{% else %}bad{% endif %}"
-             style="width:{{ t.pct }}%"></div>
-      </div>
-      <div class="bar-pct" style="color:{% if t.pct >= 70 %}var(--brand-success){% elif t.pct >= 50 %}var(--brand-warning){% else %}var(--brand-danger){% endif %}">
-        {{ t.pct }}% <span style="font-weight:400;color:var(--text-muted)">({{ t.total }}q)</span>
-      </div>
-    </div>
-    {% endfor %}
+</section>
+<section class="study-panel study-section" aria-labelledby="subject-results">
+  <p class="study-kicker">DIAGNÓSTICO</p><h2 id="subject-results">Por matéria</h2>
+  <p>Da menor para a maior taxa de acerto. Confere o número de respostas antes de tirar conclusões.</p>
+  {% for s in progress.subjects %}
+  <div class="study-result-row">
+    <div><strong>{{ s.name }}</strong><small>{{ s.correct }}/{{ s.total }} acertos</small></div>
+    <progress max="100" value="{{ s.pct }}" aria-label="Aproveitamento em {{ s.name }}"></progress>
+    <strong>{{ s.pct }}%</strong><a class="btn btn-ghost" href="/questions/?subject_id={{ s.id }}">Praticar</a>
   </div>
-</div>
-{% endif %}
-
-{% if stats.recent_attempts %}
-<div class="section-title">Histórico Recente</div>
-<div class="history-list">
-  {% for a in stats.recent_attempts %}
-  <div class="history-item">
-    <div class="history-mode">
-      {% if a.mode == 'full_exam' %}🎯 Simulado Completo
-      {% elif a.mode == 'review' %}📝 Revisão de Erros
-      {% else %}📚 {{ a.subject_name or 'Simulado' }}{% endif %}
-    </div>
-    <div class="history-score {% if a.score_pct >= 70 %}good{% elif a.score_pct >= 50 %}ok{% else %}bad{% endif %}">
-      {{ a.score_pct }}%
-    </div>
-    <div style="color:var(--text-muted);font-size:0.8rem;">{{ a.correct_answers }}/{{ a.total_questions }}</div>
-    <a href="/result/{{ a.id }}" class="btn btn-ghost" style="font-size:0.78rem;padding:0.3rem 0.6rem;">Ver →</a>
-    <div class="history-date">
-      {{ a.started_at.strftime('%d/%m %H:%M') if a.started_at else '—' }}
-    </div>
-  </div>
+  {% else %}<p class="study-empty">Assim que responderes questões, o desempenho começa a aparecer aqui.</p><a class="btn btn-primary" href="/questions/">Abrir banco de questões</a>{% endfor %}
+</section>
+{% if progress.topics %}
+<section class="study-panel study-section" aria-labelledby="topic-results">
+  <h2 id="topic-results">Tópicos para reforçar</h2><p>Até 10 tópicos com menor aproveitamento.</p>
+  {% for t in progress.topics[:10] %}
+    <div class="study-result-row"><div><strong>{{ t.name }}</strong><small>{{ t.subject }} · {{ t.correct }}/{{ t.total }} acertos</small></div>
+      <progress max="100" value="{{ t.pct }}" aria-label="Aproveitamento em {{ t.name }}"></progress><strong>{{ t.pct }}%</strong>
+      <a class="btn btn-ghost" href="/questions/?subject_id={{ t.id }}&amp;topic={{ t.name|urlencode }}">Praticar</a></div>
   {% endfor %}
-</div>
+</section>
 {% endif %}
-
+<section class="study-panel study-section" id="historico" aria-labelledby="history-title">
+  <h2 id="history-title">Histórico de simulados</h2>
+  {% for a in recent %}
+    <div class="study-history"><div><strong>{{ a.subject.name if a.subject else {'full_exam':'Simulado geral','custom':'Simulado personalizado','review':'Revisão','tce':'Simulado geral'}.get(a.mode,'Simulado') }}</strong>
+      <small>{{ a.finished_at.strftime('%d/%m/%Y') }} · {{ a.correct_answers }}/{{ a.total_questions }} no simulado</small></div>
+      <span>{{ a.score_pct }}%</span><a class="btn btn-ghost" href="/result/{{ a.id }}">Ver resultado</a></div>
+  {% else %}<p class="study-empty">Nenhum simulado finalizado ainda.</p>{% endfor %}
+</section>
 {% endblock %}

@@ -27,9 +27,12 @@ async function loadTopics(subjectId) {
     }
 }
 
-let selectedAnswers = {};
+const selectedAnswers = {};
+const inFlight = new Set();
+const answered = new Set();
 
 function selectOption(questionId, label) {
+    if (inFlight.has(questionId) || answered.has(questionId)) return;
     // Remove selection visual dos outros
     document.querySelectorAll(`#opts-${questionId} .option-label`).forEach(el => {
         el.classList.remove('selected');
@@ -54,7 +57,8 @@ function selectOption(questionId, label) {
 
 function submitAnswer(questionId) {
     const label = selectedAnswers[questionId];
-    if (!label) return;
+    if (!label || inFlight.has(questionId) || answered.has(questionId)) return;
+    inFlight.add(questionId);
     
     const btn = document.getElementById(`btn-submit-${questionId}`);
     btn.disabled = true;
@@ -74,7 +78,9 @@ function submitAnswer(questionId) {
         return data;
     })
     .then(data => {
+        answered.add(questionId);
         btn.style.display = 'none';
+        document.querySelectorAll(`#opts-${questionId} input`).forEach(input => input.disabled = true);
         
         // Disable all options
         document.querySelectorAll(`#opts-${questionId} .option-label`).forEach(el => {
@@ -126,5 +132,6 @@ function submitAnswer(questionId) {
         const feedback = document.getElementById(`feedback-${questionId}`);
         feedback.style.display = 'inline-flex';
         feedback.textContent = err.message;
-    });
+    })
+    .finally(() => inFlight.delete(questionId));
 }

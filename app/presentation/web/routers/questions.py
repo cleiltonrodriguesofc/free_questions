@@ -10,7 +10,7 @@ from app.core.infrastructure.database.session import get_db
 from sqlalchemy.orm import Session
 from app.core.application.use_cases.get_questions import GetQuestionsUseCase
 from app.core.infrastructure.database.repositories.question_repo import SqliteQuestionRepository
-from app.core.infrastructure.database.models import QuestionModel
+from app.core.infrastructure.database.models import QuestionModel, StudyAnswerModel
 from app.core.infrastructure.database.review import schedule_review
 
 router = APIRouter(prefix="/questions", tags=["questions"])
@@ -122,6 +122,7 @@ def check_question_answer(
     is_correct = correct_opt.label == payload.selected_label
     
     schedule_review(db, user_id, question_id, is_correct)
+    db.add(StudyAnswerModel(user_id=user_id, question_id=question_id, is_correct=is_correct))
     db.commit()
     
     return JSONResponse({

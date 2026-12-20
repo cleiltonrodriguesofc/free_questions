@@ -39,6 +39,10 @@ def _render_quiz(request, result, mode_label, study_mode: bool = False):
     })
 
 
+def _quiz_notice(request, message, status=400):
+    return templates.TemplateResponse("study_notice.html", {"request": request, "message": message}, status_code=status)
+
+
 # ─── Seleção de Tema (antes de iniciar o simulado por disciplina) ─────────────────
 
 @router.get("/subject/{subject_id}/topics", response_class=HTMLResponse)
@@ -84,7 +88,7 @@ def start_subject_quiz(
             topic=topic,
         )
     except ValueError as e:
-        raise HTTPException(status_code=400, detail=str(e))
+        return _quiz_notice(request, str(e))
 
     label = f"Simulado: {result['subject'].name}" if result["subject"] else "Simulado"
     if topic:
@@ -101,7 +105,7 @@ def start_full_exam(request: Request, db: Session = Depends(get_db)):
     try:
         result = uc.execute(user_id=user_id, mode="full_exam")
     except ValueError as e:
-        raise HTTPException(status_code=400, detail=str(e))
+        return _quiz_notice(request, str(e))
     return _render_quiz(request, result, f"Simulado geral · {result['attempt'].total_questions} questões")
 
 
@@ -114,7 +118,7 @@ def start_tce_exam(request: Request, db: Session = Depends(get_db)):
     try:
         result = uc.execute(user_id=user_id, mode="tce")
     except ValueError as e:
-        raise HTTPException(status_code=400, detail=str(e))
+        return _quiz_notice(request, str(e))
     return _render_quiz(request, result, f"Simulado geral · {result['attempt'].total_questions} questões")
 
 
@@ -146,13 +150,13 @@ def start_custom_quiz(
         raw = json.loads(quantities)
         selections = {int(k): int(v) for k, v in raw.items() if int(v) > 0}
     except Exception:
-        raise HTTPException(status_code=400, detail="Formato de seleção inválido")
+        return _quiz_notice(request, "Não foi possível ler a seleção de disciplinas. Tenta novamente.")
 
     uc = _make_uc(db)
     try:
         result = uc.execute(user_id=user_id, mode="custom", selections=selections)
     except ValueError as e:
-        raise HTTPException(status_code=400, detail=str(e))
+        return _quiz_notice(request, str(e))
 
     total = result["attempt"].total_questions
     return _render_quiz(request, result, f"✏️ Simulado Customizado — {total} Questões", study_mode=True)
@@ -166,8 +170,8 @@ def start_review(request: Request, db: Session = Depends(get_db)):
     uc = _make_uc(db)
     try:
         result = uc.execute(user_id=user_id, mode="review")
-    except ValueError as e:
-        raise HTTPException(status_code=400, detail=str(e))
+    except ValueError:
+        return _quiz_notice(request, "Nenhuma revisão está agendada para agora.", status=200)
     return _render_quiz(request, result, "📝 Revisão de Erros", study_mode=True)
 
 
@@ -200,5 +204,5 @@ def submit_quiz(
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except ValueError as exc:
         db.rollback()
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
+        return _quiz_notice(request, str(exc))
     return RedirectResponse(f"/result/{attempt_id}", status_code=303)

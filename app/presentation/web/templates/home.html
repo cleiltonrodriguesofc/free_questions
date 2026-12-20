@@ -1,150 +1,62 @@
 {% extends "base.html" %}
-{% block title %}Início{% endblock %}
+{% block title %}Meu estudo{% endblock %}
 {% block content %}
-
-<div class="dashboard-hero">
-  <div class="hero-text">
-    <h1>Olá, <span>{{ user.username }}</span> 👋</h1>
-    <p>Bem-vindo ao FreeQuestions. Continue seu treinamento.</p>
-  </div>
-  <div class="hero-stats">
-    <div class="hero-stat">
-      <div class="value">{{ stats.overall_pct }}%</div>
-      <div class="label">acerto geral</div>
-    </div>
-    <div class="hero-stat">
-      <div class="value">{{ stats.overall_total }}</div>
-      <div class="label">questões respondidas</div>
-    </div>
-    <div class="hero-stat">
-      <div class="value">{{ stats.attempts_count }}</div>
-      <div class="label">simulados feitos</div>
-    </div>
-  </div>
-
-  <!-- Ações categorizadas -->
-  <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1rem; margin-top: 1.5rem;">
-    <div style="background: var(--surface-card); border: 1px solid var(--brand-primary); border-radius: 12px; padding: 1.5rem; text-align: center;">
-      <h3 style="font-size: 1rem; color: var(--brand-primary); margin-bottom: 0.5rem;">Simulado geral</h3>
-      <p style="font-size: 0.8rem; color: var(--text-muted); margin-bottom: 1rem;">Até 100 questões, distribuídas pelas disciplinas disponíveis.</p>
-      <a href="/quiz/exam" class="btn btn-primary btn-full" id="btn-general-exam">Iniciar simulado geral</a>
-    </div>
-
-    <div style="background: var(--surface-card); border: 1px solid var(--border-subtle); border-radius: 12px; padding: 1.5rem; text-align: center;">
-      <h3 style="font-size: 1rem; color: var(--text-primary); margin-bottom: 0.5rem;">Treino Focado</h3>
-      <p style="font-size: 0.8rem; color: var(--text-muted); margin-bottom: 1rem;">Crie seu próprio filtro de questões.</p>
-      <div style="display: flex; flex-direction: column; gap: 0.5rem;">
-        <a href="/quiz/custom" class="btn btn-accent btn-full" id="btn-custom-exam">✏️ Montar Simulado</a>
-        <a href="/questions" class="btn btn-ghost btn-full" id="btn-bank">🗂️ Banco de Questões</a>
-      </div>
-    </div>
-
-    <div style="background: var(--surface-card); border: 1px solid var(--border-subtle); border-radius: 12px; padding: 1.5rem; text-align: center;">
-      <h3 style="font-size: 1rem; color: var(--text-primary); margin-bottom: 0.5rem;">Acompanhamento</h3>
-      <p style="font-size: 0.8rem; color: var(--text-muted); margin-bottom: 1rem;">Métricas e correção de erros.</p>
-      <div style="display: flex; flex-direction: column; gap: 0.5rem;">
-        <a href="/quiz/review" class="btn btn-ghost btn-full" id="btn-review">📝 Revisar Erros</a>
-        <a href="/stats" class="btn btn-ghost btn-full" id="btn-stats">📊 Desempenho Geral</a>
-      </div>
-    </div>
-  </div>
-</div>
-
-{% if pending_reviews > 0 %}
-<div style="background: hsla(38, 92%, 50%, 0.15); border: 1px solid var(--brand-warning); border-radius: 12px; padding: 1.5rem; margin-top: 1.5rem; margin-bottom: 2rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+<section class="study-hero" aria-labelledby="study-title">
   <div>
-    <h3 style="color: var(--brand-warning); font-size: 1.1rem; margin-bottom: 0.25rem;">⏰ Você tem {{ pending_reviews }} revisões agendadas para hoje!</h3>
-    <p style="color: var(--text-secondary); font-size: 0.9rem;">Essas questões seguem seu cronograma de repetição espaçada (1, 3, 7, 15 dias). Não deixe acumular.</p>
-  </div>
-  <a href="/quiz/review" class="btn" style="background: var(--brand-warning); color: #000; font-weight: bold;">Iniciar Revisão Agora</a>
-</div>
-{% endif %}
-
-{% if stats.weak_subjects %}
-<div style="margin-bottom:2rem;">
-  <div class="section-title">⚠️ Pontos Fracos — Foco Prioritário</div>
-  <div class="subjects-grid">
-    {% for s in stats.weak_subjects %}
-    {% if s.subject_id %}
-    <div class="subject-card">
-      <div class="subject-name">{{ s.name }}</div>
-      <div style="display:flex;align-items:center;gap:0.5rem;">
-        <div class="subject-progress" style="flex:1">
-          <div class="subject-progress-bar" style="width:{{ s.pct }}%"></div>
-        </div>
-        <span class="subject-pct bad">{{ s.pct }}%</span>
-      </div>
-      <div class="subject-actions">
-        <a href="/quiz/subject/{{ s.subject_id }}?review=true" class="btn btn-danger btn-full" style="font-size:0.8rem;padding:0.4rem 0.5rem;" id="btn-review-{{ s.subject_id }}">Revisar Erros</a>
-        <a href="/quiz/subject/{{ s.subject_id }}/topics" class="btn btn-ghost" style="font-size:0.8rem;padding:0.4rem 0.5rem;" id="btn-quiz-{{ s.subject_id }}">Treinar</a>
-      </div>
+    <p class="study-kicker">ÁREA DE ESTUDO</p>
+    <h1 id="study-title">Olá, {{ user.username }}.</h1>
+    <p>Escolhe uma matéria, resolve algumas questões e acompanha tua evolução.</p>
+    <div class="study-actions">
+      <a class="btn study-white" href="/questions/">Começar a estudar <span aria-hidden="true">→</span></a>
+      <a class="btn study-outline" href="/quiz/custom">Montar simulado</a>
     </div>
+  </div>
+  <div class="study-hero-metric"><span>QUESTÕES HOJE</span><strong>{{ progress.today }} <small>/ {{ progress.target }}</small></strong>
+    <progress max="{{ progress.target }}" value="{{ progress.today }}" aria-label="Progresso da meta diária"></progress>
+    <a href="#meta">Ajustar meta</a>
+  </div>
+</section>
+
+<div class="study-metrics" aria-label="Resumo do estudo">
+  <a class="study-card" href="/stats"><span>Acerto geral</span><strong>{% if progress.pct is not none %}{{ progress.pct }}%{% else %}—{% endif %}</strong><small>{{ progress.total }} respostas registradas</small></a>
+  <a class="study-card" href="/stats#ritmo"><span>Últimos 7 dias</span><strong>{{ progress.week_total }}</strong><small>questões respondidas</small></a>
+  <{% if progress.due %}a href="/quiz/review"{% else %}div{% endif %} class="study-card"><span>Revisões para hoje</span><strong>{{ progress.due }}</strong><small>{% if progress.due %}Iniciar revisão →{% else %}Nenhuma revisão pendente{% endif %}</small></{% if progress.due %}a{% else %}div{% endif %}>
+</div>
+
+<div class="study-two">
+  <section class="study-panel" aria-labelledby="next-step">
+    <p class="study-kicker">PRÓXIMO PASSO</p>
+    {% if progress.due %}
+    <h2 id="next-step">Começa pelas revisões</h2>
+    <p>Volta às questões que já deram trabalho antes de partir para as novas.</p>
+    <a class="btn btn-primary" href="/quiz/review">Revisar agora</a>
+    {% elif progress.focus %}
+    <h2 id="next-step">Treina {{ progress.focus.name }}</h2>
+    <p>{{ progress.focus.correct }} acertos em {{ progress.focus.total }} respostas. É a matéria com menor aproveitamento entre as que já respondeste pelo menos três vezes.</p>
+    <a class="btn btn-primary" href="/questions/?subject_id={{ progress.focus.id }}">Praticar matéria</a>
+    {% else %}
+    <h2 id="next-step">Faz teu primeiro bloco</h2>
+    <p>Escolhe uma disciplina abaixo. Depois de responder algumas questões, o painel indica onde vale focar.</p>
+    <a class="btn btn-primary" href="#materias">Escolher matéria</a>
     {% endif %}
-    {% endfor %}
+  </section>
+  <section class="study-panel" id="meta" aria-labelledby="daily-goal-title">
+    <p class="study-kicker">PLANO DE ESTUDO</p>
+    <h2 id="daily-goal-title">Meta diária</h2>
+    <p>{% if progress.remaining %}{{ "Falta" if progress.remaining == 1 else "Faltam" }} {{ progress.remaining }} para a meta de hoje.{% else %}Meta de hoje atingida.{% endif %}</p>
+    <form class="study-goal-form" action="/study-goal" method="post">
+      <label for="daily-target">Questões por dia</label>
+      <div><input type="number" id="daily-target" name="daily_target" min="1" max="200" inputmode="numeric" value="{{ progress.target }}" required><button class="btn btn-ghost" type="submit">Salvar</button></div>
+    </form>
+  </section>
+</div>
+
+<section class="study-section" id="materias" aria-labelledby="subjects-title">
+  <div class="study-section-heading"><div><p class="study-kicker">PRÁTICA</p><h2 id="subjects-title">Estudar por matéria</h2></div><a href="/quiz/exam">Fazer simulado geral →</a></div>
+  <div class="study-subjects">
+    {% for s in subjects if s.question_count %}
+        <a class="study-card study-subject" href="/questions/?subject_id={{ s.id }}"><strong>{{ s.name }}</strong><span>{{ s.question_count }} questões</span><span class="study-arrow" aria-hidden="true">↗</span></a>
+    {% else %}<p>Nenhuma matéria com questões ainda.</p>{% endfor %}
   </div>
-</div>
-{% endif %}
-
-<div class="phase-section">
-  <div class="section-title">Disciplinas</div>
-  <div class="subjects-grid">
-    {% for s in subjects %}
-    {% set subj_stats = stats.by_subject | selectattr('subject_id', 'equalto', s.id) | first | default(none) %}
-    <div class="subject-card" id="card-subject-{{ s.id }}">
-      <div>
-        <div class="subject-name">{{ s.name }}</div>
-        <div class="subject-meta">
-          {% if s.question_count > 0 %}
-            {{ s.question_count }} questões disponíveis
-          {% else %}
-            📥 Questões sendo carregadas
-          {% endif %}
-        </div>
-      </div>
-
-      {% if subj_stats %}
-      <div style="display:flex;align-items:center;gap:0.5rem;">
-        <div class="subject-progress" style="flex:1">
-          <div class="subject-progress-bar" style="width:{{ subj_stats.pct }}%"></div>
-        </div>
-        <span class="subject-pct {% if subj_stats.pct >= 70 %}good{% elif subj_stats.pct >= 50 %}ok{% else %}bad{% endif %}">
-          {{ subj_stats.pct }}%
-        </span>
-      </div>
-      {% else %}
-      <div style="display:flex;align-items:center;gap:0.5rem;">
-        <div class="subject-progress" style="flex:1">
-          <div class="subject-progress-bar" style="width:0%"></div>
-        </div>
-        <span class="subject-pct" style="color:var(--text-muted)">—</span>
-      </div>
-      {% endif %}
-
-      {% if s.description %}
-      <div style="font-size:0.78rem;color:var(--text-muted);line-height:1.4;">{{ s.description }}</div>
-      {% endif %}
-
-      <div class="subject-actions">
-        {% if s.question_count > 0 %}
-        <a href="/quiz/subject/{{ s.id }}/topics" class="btn btn-primary btn-full" style="font-size:0.82rem;" id="btn-start-{{ s.id }}">▶ Iniciar Simulado</a>
-        {% if subj_stats and subj_stats.total > 0 %}
-        <a href="/quiz/subject/{{ s.id }}?review=true" class="btn btn-ghost" style="font-size:0.82rem;" id="btn-errors-{{ s.id }}">Revisar Erros</a>
-        {% endif %}
-        {% else %}
-        <span class="btn btn-ghost btn-full" style="font-size:0.82rem;opacity:0.5;cursor:not-allowed;">Sem questões</span>
-        {% endif %}
-      </div>
-    </div>
-    {% endfor %}
-  </div>
-</div>
-
-{% if not subjects %}
-<div class="empty-state">
-  <div class="emoji">📦</div>
-  <p>Nenhuma disciplina encontrada.<br>Execute o seed para carregar as questões.</p>
-  <code style="display:block;margin-top:1rem;font-size:0.8rem;color:var(--text-muted)">python -m app.core.infrastructure.seeds.seed</code>
-</div>
-{% endif %}
-
+</section>
 {% endblock %}

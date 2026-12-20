@@ -7,7 +7,8 @@ load_dotenv()  # carrega .env em desenvolvimento local (no-op em produção)
 
 from fastapi import FastAPI, Depends
 from fastapi.staticfiles import StaticFiles
-from fastapi.responses import RedirectResponse
+from fastapi.responses import JSONResponse
+from sqlalchemy.exc import SQLAlchemyError
 
 from sqlalchemy import text
 from app.core.infrastructure.database.session import init_db, get_db
@@ -37,5 +38,5 @@ def health(db = Depends(get_db)):
     try:
         db.execute(text("SELECT 1"))
         return {"status": "ok"}
-    except Exception as e:
-        return {"status": "error", "detail": str(e)}
+    except SQLAlchemyError:
+        return JSONResponse({"status": "unavailable"}, status_code=503)

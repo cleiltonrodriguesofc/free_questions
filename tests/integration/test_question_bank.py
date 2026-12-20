@@ -94,7 +94,7 @@ def test_register_login_full_quiz_and_repeat_submission(bank):
     signup = {"username": "aluno", "password": "senha-de-teste"}
     assert client.post("/register", data=signup, follow_redirects=False).status_code == 302
     assert client.post("/login", data=signup).status_code == 200
-    assert "Simulado geral" in client.get("/").text
+    assert "Fazer simulado geral" in client.get("/").text
     quiz = client.get("/quiz/subject/2", params={"topic": "SQL"})
     assert quiz.status_code == 200
     action = re.search(r'action="(/quiz/submit/(\d+))"', quiz.text)
@@ -114,3 +114,17 @@ def test_register_login_full_quiz_and_repeat_submission(bank):
     with Session(engine) as db:
         assert db.query(AttemptAnswerModel).count() == 2
         assert db.query(SpacedReviewModel).filter_by(question_id=5).count() == 1
+
+
+def test_daily_goal_and_progress_use_bank_answers(bank):
+    client, _ = bank
+    assert client.post("/study-goal", data={"daily_target": 3}).status_code == 200
+    for answer in ("A", "B"):
+        assert client.post("/questions/api/questions/2/check", json={"selected_label": answer}).status_code == 200
+    home = client.get("/")
+    assert "Falta 1 para a meta de hoje" in home.text
+    assert "2 respostas registradas" in home.text
+    stats = client.get("/stats")
+    assert "50%" in stats.text
+    assert "1/2 acertos" in stats.text
+    assert "2 respostas neste período" in stats.text

@@ -1,15 +1,13 @@
-from fastapi import APIRouter, Request, Depends
+from fastapi import APIRouter, Depends, Form, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 from sqlalchemy.orm import Session
 
-from app.core.infrastructure.database.session import get_db
-from app.core.infrastructure.database.repositories.question_repo import (
-    SqliteSubjectRepository, SqliteUserRepository
-)
-from app.core.infrastructure.database.repositories.attempt_repo import SqliteAttemptRepository
 from app.core.infrastructure.auth import get_optional_user_id
-from app.core.application.use_cases.get_stats import GetStatsUseCase
+from app.core.infrastructure.database.models import StudyGoalModel
+from app.core.infrastructure.database.repositories.question_repo import SqliteSubjectRepository, SqliteUserRepository
+from app.core.infrastructure.database.session import get_db
+from app.core.infrastructure.database.study_progress import get_progress
 
 router = APIRouter(tags=["home"])
 templates = Jinja2Templates(directory="app/presentation/web/templates")
@@ -18,30 +16,20 @@ templates = Jinja2Templates(directory="app/presentation/web/templates")
 @router.get("/", response_class=HTMLResponse)
 def home(request: Request, db: Session = Depends(get_db)):
     user_id = get_optional_user_id(request, db)
-    if not user_id:
+    if user_id is None:
         return RedirectResponse("/login", status_code=302)
-
-    user_repo = SqliteUserRepository(db)
-    user = user_repo.get_by_id(user_id)
-
-    subject_repo = SqliteSubjectRepository(db)
-    attempt_repo = SqliteAttemptRepository(db)
-
-    subjects = subject_repo.list_all()
-    stats_uc = GetStatsUseCase(attempt_repo, subject_repo)
-    stats = stats_uc.execute(user_id)
-
-    from app.core.infrastructure.database.models import SpacedReviewModel
-    from datetime import datetime
-    pending_reviews = db.query(SpacedReviewModel).filter(
-        SpacedReviewModel.user_id == user_id,
-        SpacedReviewModel.next_review_date <= datetime.utcnow()
-    ).count()
-
+    user = SqliteUserRepository(db).get_by_id(user_id)
+    subjects = sorted(SqliteSubjectRepository(db).list_all(), key=lambda subject: subject.name.casefold())
     return templates.TemplateResponse("home.html", {
-        "request": request,
-        "user": user,
-        "subjects": subjects,
-        "stats": stats,
-        "pending_reviews": pending_reviews,
+        "request": request, "user": user, "subjects": subjects, "progress": get_progress(db, user_id),
     })
+
+
+@router.post("/study-goal")
+def update_study_goal(request: Request, daily_target: int = Form(ge=1, le=200), db: Session = Depends(get_db)):
+    user_id = get_optional_user_id(request, db)
+    if user_id is None:
+        return RedirectResponse("/login", status_code=303)
+    db.merge(StudyGoalModel(user_id=user_id, daily_target=daily_target))
+    db.commit()
+    return RedirectResponse("/#meta", status_code=303)

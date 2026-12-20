@@ -117,3 +117,21 @@ class SpacedReviewModel(Base):
 
     user = relationship("UserModel")
     question = relationship("QuestionModel")
+
+
+class StudyAnswerModel(Base):
+    """Tentativas respondidas fora do simulado, no banco de questões."""
+    __tablename__ = "study_answers"
+
+    id = Column(Integer, primary_key=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    question_id = Column(Integer, ForeignKey("questions.id"), nullable=False)
+    is_correct = Column(Boolean, nullable=False)
+    answered_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+
+
+class StudyGoalModel(Base):
+    __tablename__ = "study_goals"
+
+    user_id = Column(Integer, ForeignKey("users.id"), primary_key=True)
+    daily_target = Column(Integer, default=20, nullable=False)

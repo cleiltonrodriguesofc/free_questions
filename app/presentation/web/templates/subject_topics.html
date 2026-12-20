@@ -19,7 +19,7 @@
     </div>
 
     {% if topics %}
-    <div class="topics-grid" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 1.5rem;">
+    <div class="topics-grid" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 1.5rem;">
         {% for t in topics %}
         <div class="topic-card stat-card" style="display: flex; flex-direction: column; justify-content: space-between; gap: 1.5rem; transition: transform 0.2s ease, box-shadow 0.2s ease;">
             <div>
