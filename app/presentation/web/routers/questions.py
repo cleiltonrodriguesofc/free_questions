@@ -4,14 +4,14 @@ from fastapi import APIRouter, Depends, Request, Query, HTTPException
 from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel
-from datetime import datetime, timedelta
 
 from app.core.infrastructure.auth import get_current_user_id, get_optional_user_id
 from app.core.infrastructure.database.session import get_db
 from sqlalchemy.orm import Session
 from app.core.application.use_cases.get_questions import GetQuestionsUseCase
 from app.core.infrastructure.database.repositories.question_repo import SqliteQuestionRepository
-from app.core.infrastructure.database.models import QuestionModel, SpacedReviewModel
+from app.core.infrastructure.database.models import QuestionModel
+from app.core.infrastructure.database.review import schedule_review
 
 router = APIRouter(prefix="/questions", tags=["questions"])
 templates = Jinja2Templates(directory="app/presentation/web/templates")
@@ -121,28 +121,7 @@ def check_question_answer(
     correct_opt = correct_options[0]
     is_correct = correct_opt.label == payload.selected_label
     
-    # Atualiza ou cria revisão espaçada
-    review = db.query(SpacedReviewModel).filter_by(user_id=user_id, question_id=question_id).first()
-    
-    if not is_correct:
-        if not review:
-            review = SpacedReviewModel(user_id=user_id, question_id=question_id, interval_days=1)
-            db.add(review)
-        else:
-            review.interval_days = 1
-            review.next_review_date = datetime.utcnow() + timedelta(days=1)
-    else:
-        if review:
-            # Acertou na revisão! Aumenta o espaçamento
-            intervals = [1, 3, 7, 15, 30]
-            try:
-                idx = intervals.index(review.interval_days)
-                next_interval = intervals[idx+1] if idx + 1 < len(intervals) else 30
-            except ValueError:
-                next_interval = 3
-            review.interval_days = next_interval
-            review.next_review_date = datetime.utcnow() + timedelta(days=next_interval)
-            
+    schedule_review(db, user_id, question_id, is_correct)
     db.commit()
     
     return JSONResponse({

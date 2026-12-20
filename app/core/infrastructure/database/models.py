@@ -84,6 +84,14 @@ class QuizAttemptModel(Base):
     answers = relationship("AttemptAnswerModel", back_populates="attempt", cascade="all, delete-orphan")
 
 
+class QuizAttemptQuestionModel(Base):
+    """Conjunto de questões sorteadas, preservado até a entrega."""
+    __tablename__ = "quiz_attempt_questions"
+
+    attempt_id = Column(Integer, ForeignKey("quiz_attempts.id"), primary_key=True)
+    question_id = Column(Integer, ForeignKey("questions.id"), primary_key=True)
+
+
 class AttemptAnswerModel(Base):
     __tablename__ = "attempt_answers"
 

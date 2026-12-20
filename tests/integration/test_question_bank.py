@@ -80,3 +80,37 @@ def test_answer_checks_and_keeps_review_clean(bank):
     client.cookies.clear()
     assert client.post(url.format(2), json={"selected_label": "B"}).status_code == 401
     assert client.get("/questions/api/topics").status_code == 401
+
+
+def test_register_login_full_quiz_and_repeat_submission(bank):
+    import json
+    import re
+    from sqlalchemy import select
+    from app.core.infrastructure.database.models import AttemptAnswerModel, QuizAttemptQuestionModel
+
+    client, engine = bank
+    client.cookies.clear()
+    assert client.post("/register", data={"username": "   ", "password": "senha"}).status_code == 400
+    signup = {"username": "aluno", "password": "senha-de-teste"}
+    assert client.post("/register", data=signup, follow_redirects=False).status_code == 302
+    assert client.post("/login", data=signup).status_code == 200
+    assert "Simulado geral" in client.get("/").text
+    quiz = client.get("/quiz/subject/2", params={"topic": "SQL"})
+    assert quiz.status_code == 200
+    action = re.search(r'action="(/quiz/submit/(\d+))"', quiz.text)
+    assert action
+    with Session(engine) as db:
+        question_ids = db.scalars(select(QuizAttemptQuestionModel.question_id).where(
+            QuizAttemptQuestionModel.attempt_id == int(action[2])
+        )).all()
+        assert question_ids == [2, 5]
+    body = {"answers_json": json.dumps({2: "A", 5: "B"}), "elapsed_s": 20}
+    result = client.post(action[1], data=body)
+    assert result.status_code == 200
+    assert result.url.path == "/result/" + action[2]
+    assert "50" in result.text
+    assert client.post(action[1], data=body).status_code == 200
+    assert client.get("/stats").status_code == 200
+    with Session(engine) as db:
+        assert db.query(AttemptAnswerModel).count() == 2
+        assert db.query(SpacedReviewModel).filter_by(question_id=5).count() == 1

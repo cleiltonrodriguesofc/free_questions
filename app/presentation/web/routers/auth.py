@@ -2,6 +2,7 @@ from fastapi import APIRouter, Request, Depends, Form, Response
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 from sqlalchemy.orm import Session
+from sqlalchemy.exc import IntegrityError
 
 from app.core.infrastructure.database.session import get_db
 from app.core.infrastructure.database.repositories.question_repo import SqliteUserRepository
@@ -60,14 +61,29 @@ def register_submit(
     db: Session = Depends(get_db),
 ):
     repo = SqliteUserRepository(db)
-    if repo.get_by_username(username.strip()):
+    username = username.strip()
+    if not username or len(username) > 80 or not password or len(password.encode("utf-8")) > 72:
+        return templates.TemplateResponse(
+            "register.html",
+            {"request": request, "error": "Informe um usuário de até 80 caracteres e uma senha de até 72 bytes."},
+            status_code=400,
+        )
+    if repo.get_by_username(username):
         return templates.TemplateResponse(
             "register.html",
             {"request": request, "error": "Nome de usuário já existe."},
             status_code=400,
         )
     hashed = hash_password(password)
-    repo.create(username.strip(), hashed)
+    try:
+        repo.create(username, hashed)
+    except IntegrityError:
+        db.rollback()
+        return templates.TemplateResponse(
+            "register.html",
+            {"request": request, "error": "Nome de usuário já existe."},
+            status_code=400,
+        )
     return RedirectResponse("/login?registered=1", status_code=302)
 
 

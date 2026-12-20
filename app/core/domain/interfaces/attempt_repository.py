@@ -6,7 +6,10 @@ from app.core.domain.entities.attempt import QuizAttempt, AttemptAnswer
 class IAttemptRepository(ABC):
     @abstractmethod
     def create_attempt(self, user_id: int, mode: str, subject_id: Optional[int],
-                       total_questions: int, time_limit_s: int) -> QuizAttempt: ...
+                       total_questions: int, time_limit_s: int, question_ids: list[int]) -> QuizAttempt: ...
+
+    @abstractmethod
+    def start_submission(self, attempt_id: int, user_id: int) -> tuple[list[int], bool]: ...
 
     @abstractmethod
     def save_answer(self, attempt_id: int, question_id: int, selected_label: str,

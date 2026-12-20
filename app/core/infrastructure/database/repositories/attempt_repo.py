@@ -3,10 +3,11 @@ from typing import Optional
 from sqlalchemy.orm import Session
 from sqlalchemy import func
 
+from app.core.infrastructure.database.review import schedule_review
 from app.core.domain.interfaces.attempt_repository import IAttemptRepository
 from app.core.domain.entities.attempt import QuizAttempt, AttemptAnswer
 from app.core.infrastructure.database.models import (
-    QuizAttemptModel, AttemptAnswerModel, QuestionModel, OptionModel, SubjectModel, SpacedReviewModel
+    QuizAttemptModel, QuizAttemptQuestionModel, AttemptAnswerModel, QuestionModel, OptionModel, SubjectModel, SpacedReviewModel
 )
 
 
@@ -15,7 +16,7 @@ class SqliteAttemptRepository(IAttemptRepository):
         self._db = db
 
     def create_attempt(self, user_id: int, mode: str, subject_id: Optional[int],
-                       total_questions: int, time_limit_s: int) -> QuizAttempt:
+                       total_questions: int, time_limit_s: int, question_ids: list[int]) -> QuizAttempt:
         m = QuizAttemptModel(
             user_id=user_id,
             mode=mode,
@@ -24,9 +25,27 @@ class SqliteAttemptRepository(IAttemptRepository):
             time_limit_s=time_limit_s,
         )
         self._db.add(m)
+        self._db.flush()
+        self._db.add_all(QuizAttemptQuestionModel(attempt_id=m.id, question_id=qid) for qid in question_ids)
         self._db.commit()
         self._db.refresh(m)
         return self._model_to_entity(m)
+
+    def start_submission(self, attempt_id: int, user_id: int) -> tuple[list[int], bool]:
+        query = self._db.query(QuizAttemptModel).filter_by(id=attempt_id, user_id=user_id)
+        # A atualização condicional impede que envios concorrentes dupliquem respostas.
+        claimed = query.filter(QuizAttemptModel.finished_at.is_(None)).update(
+            {QuizAttemptModel.finished_at: datetime.utcnow()}, synchronize_session=False
+        )
+        if not claimed:
+            if not query.first():
+                raise LookupError("Simulado não encontrado.")
+            return [], False
+        question_ids = [qid for (qid,) in self._db.query(QuizAttemptQuestionModel.question_id)
+                        .filter_by(attempt_id=attempt_id).all()]
+        if not question_ids:
+            raise ValueError("Este simulado foi iniciado antes da atualização. Volte ao painel e inicie outro.")
+        return question_ids, True
 
     def save_answer(self, attempt_id: int, question_id: int, selected_label: str,
                     is_correct: bool, time_spent_s: int) -> AttemptAnswer:
@@ -38,7 +57,9 @@ class SqliteAttemptRepository(IAttemptRepository):
             time_spent_s=time_spent_s,
         )
         self._db.add(m)
-        self._db.commit()
+        attempt = self._db.get(QuizAttemptModel, attempt_id)
+        schedule_review(self._db, attempt.user_id, question_id, is_correct)
+        self._db.flush()
         return AttemptAnswer(
             id=m.id,
             attempt_id=attempt_id,

@@ -11,6 +11,15 @@ from app.core.infrastructure.database.models import (
 )
 
 
+def scorable_questions(query):
+    valid_key = (OptionModel.__table__.select()
+                 .with_only_columns(OptionModel.question_id)
+                 .where(OptionModel.is_correct.is_(True))
+                 .group_by(OptionModel.question_id)
+                 .having(func.count() == 1))
+    return query.filter(QuestionModel.id.in_(valid_key))
+
+
 # ─── Question Repository ─────────────────────────────────────────────────────
 
 class SqliteQuestionRepository(IQuestionRepository):
@@ -60,7 +69,7 @@ class SqliteQuestionRepository(IQuestionRepository):
         return [self._to_entity(r) for r in rows]
 
     def list_random(self, limit: int, subject_id: Optional[int] = None, topic: Optional[str] = None) -> list[Question]:
-        q = self._db.query(QuestionModel)
+        q = scorable_questions(self._db.query(QuestionModel))
         if subject_id:
             q = q.filter_by(subject_id=subject_id)
         if topic:
@@ -76,7 +85,7 @@ class SqliteQuestionRepository(IQuestionRepository):
             if count <= 0:
                 continue
             rows = (
-                self._db.query(QuestionModel)
+                scorable_questions(self._db.query(QuestionModel))
                 .filter_by(subject_id=subject_id)
                 .order_by(func.random())
                 .limit(count)
@@ -87,15 +96,15 @@ class SqliteQuestionRepository(IQuestionRepository):
         return all_questions
 
     def count_by_subject(self, subject_id: int) -> int:
-        return self._db.query(func.count(QuestionModel.id)).filter_by(subject_id=subject_id).scalar() or 0
+        return scorable_questions(self._db.query(func.count(QuestionModel.id))).filter_by(subject_id=subject_id).scalar() or 0
 
     def list_topics_by_subject(self, subject_id: int) -> list[dict]:
         """Retorna tópicos distintos de uma disciplina com contagem de questões."""
         rows = (
-            self._db.query(
+            scorable_questions(self._db.query(
                 QuestionModel.topic,
                 func.count(QuestionModel.id).label("count")
-            )
+            ))
             .filter(
                 QuestionModel.subject_id == subject_id,
                 QuestionModel.topic.isnot(None),

@@ -23,7 +23,7 @@ class MockSubjectRepo:
         return Subject(id=subject_id, name=f"Subj {subject_id}", slug=f"subj-{subject_id}", phase="1", day=subject_id)
 
 class MockAttemptRepo:
-    def create_attempt(self, user_id, mode, subject_id, total_questions, time_limit_s) -> QuizAttempt:
+    def create_attempt(self, user_id, mode, subject_id, total_questions, time_limit_s, question_ids) -> QuizAttempt:
         return QuizAttempt(id=1, user_id=user_id, mode=mode, subject_id=subject_id, 
                            total_questions=total_questions, correct_answers=0, score_pct=0.0, 
                            time_limit_s=time_limit_s, elapsed_s=0, started_at=datetime.utcnow(), 

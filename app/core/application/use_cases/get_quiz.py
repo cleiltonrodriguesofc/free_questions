@@ -106,6 +106,7 @@ class GetQuizUseCase:
             subject_id=subject_id,
             total_questions=len(questions),
             time_limit_s=time_limit,
+            question_ids=[q.id for q in questions],
         )
         return {"attempt": attempt, "questions": questions, "subject": subject}
 
@@ -114,19 +115,15 @@ class GetQuizUseCase:
     def _build_proportional(self, total: int) -> list[Question]:
         """Distribui `total` questões proporcionalmente entre as disciplinas disponíveis."""
         subjects = self._subjects.list_all()
-        available = [(s, self._questions.count_by_subject(s.id)) for s in subjects if self._questions.count_by_subject(s.id) > 0]
+        available = [(s, self._questions.count_by_subject(s.id)) for s in subjects]
+        available = [(s, count) for s, count in available if count > 0]
         if not available:
             return []
         grand_total = sum(cnt for _, cnt in available)
-        selections: dict[int, int] = {}
-        distributed = 0
-        for s, cnt in available[:-1]:
-            n = max(1, round(total * cnt / grand_total))
-            n = min(n, cnt)
-            selections[s.id] = n
-            distributed += n
-        # última disciplina recebe o restante
-        last_s, last_cnt = available[-1]
-        remainder = max(0, total - distributed)
-        selections[last_s.id] = min(remainder, last_cnt)
+        target = min(total, grand_total)
+        quotas = [(s.id, *divmod(target * count, grand_total)) for s, count in available]
+        selections = {sid: whole for sid, whole, _ in quotas}
+        remaining = target - sum(selections.values())
+        for sid, _, _ in sorted(quotas, key=lambda q: (-q[2], q[0]))[:remaining]:
+            selections[sid] += 1
         return self._questions.list_random_multi(selections)

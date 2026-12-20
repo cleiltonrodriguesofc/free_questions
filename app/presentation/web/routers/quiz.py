@@ -10,7 +10,7 @@ from app.core.infrastructure.database.repositories.question_repo import (
     SqliteQuestionRepository, SqliteSubjectRepository
 )
 from app.core.infrastructure.database.repositories.attempt_repo import SqliteAttemptRepository
-from app.core.infrastructure.auth import get_current_user_id
+from app.core.infrastructure.auth import get_current_user_id, get_optional_user_id
 from app.core.application.use_cases.get_quiz import GetQuizUseCase
 from app.core.application.use_cases.submit_quiz import SubmitQuizUseCase
 
@@ -102,7 +102,7 @@ def start_full_exam(request: Request, db: Session = Depends(get_db)):
         result = uc.execute(user_id=user_id, mode="full_exam")
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
-    return _render_quiz(request, result, "Simulado Completo — 100 Questões")
+    return _render_quiz(request, result, f"Simulado geral · {result['attempt'].total_questions} questões")
 
 
 # ─── Simulado TCE (preset) ────────────────────────────────────────────────────
@@ -115,7 +115,7 @@ def start_tce_exam(request: Request, db: Session = Depends(get_db)):
         result = uc.execute(user_id=user_id, mode="tce")
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
-    return _render_quiz(request, result, "🏛️ Simulado TCE-MA — Formato Real (100q)")
+    return _render_quiz(request, result, f"Simulado geral · {result['attempt'].total_questions} questões")
 
 
 # ─── Simulado customizável ────────────────────────────────────────────────────
@@ -154,7 +154,7 @@ def start_custom_quiz(
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
 
-    total = sum(selections.values())
+    total = result["attempt"].total_questions
     return _render_quiz(request, result, f"✏️ Simulado Customizado — {total} Questões", study_mode=True)
 
 
@@ -181,13 +181,24 @@ def submit_quiz(
     elapsed_s: int = Form(0),
     db: Session = Depends(get_db),
 ):
-    get_current_user_id(request, db)
+    user_id = get_optional_user_id(request, db)
+    if user_id is None:
+        return RedirectResponse("/login", status_code=303)
     try:
         raw = json.loads(answers_json)
+        if not isinstance(raw, dict) or any(not isinstance(v, str) or len(v) != 1 for v in raw.values()):
+            raise ValueError("Respostas inválidas")
         answers = {int(k): v for k, v in raw.items()}
     except Exception:
         raise HTTPException(status_code=400, detail="Formato de respostas inválido")
 
     uc = SubmitQuizUseCase(SqliteQuestionRepository(db), SqliteAttemptRepository(db))
-    uc.execute(attempt_id=attempt_id, answers=answers, elapsed_s=elapsed_s)
-    return RedirectResponse(f"/result/{attempt_id}", status_code=302)
+    try:
+        uc.execute(attempt_id=attempt_id, user_id=user_id, answers=answers, elapsed_s=max(0, elapsed_s))
+    except LookupError as exc:
+        db.rollback()
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        db.rollback()
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return RedirectResponse(f"/result/{attempt_id}", status_code=303)
