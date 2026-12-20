@@ -112,3 +112,14 @@ a.study-card:hover { background:#f9fbff; border-color:var(--border-bright); }
   html { scroll-behavior:auto; }
   *, *::before, *::after { transition:none !important; animation:none !important; }
 }
+.study-hero-metric progress {
+  appearance:none; height:.5rem; overflow:hidden; border:0; border-radius:99px;
+  background:#ffffff37; color:#d6e7ff;
+}
+.study-hero-metric progress::-webkit-progress-bar { background:#ffffff37; border-radius:99px; }
+.study-hero-metric progress::-webkit-progress-value { background:#d6e7ff; border-radius:99px; }
+.study-hero-metric progress::-moz-progress-bar { background:#d6e7ff; border-radius:99px; }
+@media (max-width:768px) {
+  .navbar { backdrop-filter:none; background:white; }
+  .nav-links { backdrop-filter:none; }
+}
