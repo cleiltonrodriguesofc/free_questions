@@ -249,7 +249,6 @@ def _extract_commented_questions(text: str, source: str, lesson_topic: str) -> l
       2. Por banca: "(FGV/TJ-BA/2015) Enunciado... a) ... Comentários: ... Gabarito: Letra X."
     """
     questions: list[dict] = []
-    current_topic = lesson_topic
 
     # Estratégia 1: divisão por questão numerada
     blocks = _split_into_blocks(text)
@@ -262,11 +261,7 @@ def _extract_commented_questions(text: str, source: str, lesson_topic: str) -> l
         has_inline_gab = bool(GABA_INLINE_LETRA_RE.search(block) or GABA_INLINE_CE_RE.search(block))
         if not (has_comment or has_inline_gab):
             continue
-        # Detectar tópico
-        first_line = block.split("\n")[0].strip()
-        if _is_topic_candidate(first_line):
-            current_topic = first_line[:100]
-        q = _parse_commented_block(block, source, current_topic)
+        q = _parse_commented_block(block, source, lesson_topic)
         if q:
             numbered_commented.append(q)
 
@@ -278,32 +273,12 @@ def _extract_commented_questions(text: str, source: str, lesson_topic: str) -> l
     return banca_questions if banca_questions else numbered_commented
 
 
-def _is_topic_candidate(line: str) -> bool:
-    """Verifica se a linha parece ser um cabeçalho de tópico."""
-    s = line.strip()
-    if len(s) < 8 or len(s) > 100:
-        return False
-    if re.match(r'^\d', s):  # começa com número → não é tópico
-        return False
-    if BANCA_HEADER_RE.match(s):
-        return False
-    if FOOTER_LINE_RE.search(s):
-        return False
-    if QUESTION_BANCA_HEADER_RE.match(s):  # (BANCA/ANO) → não é tópico
-        return False
-    if re.search(r'comentário|gabarito|justificativa', s, re.IGNORECASE):
-        return False
-    # Tem pelo menos uma letra maiúscula no início
-    return bool(re.match(r'[A-ZÁÀÂÃÉÊÍÓÔÕÚ]', s))
-
-
 def _extract_by_banca_blocks(text: str, source: str, lesson_topic: str) -> list[dict]:
     """
     Extrai questões usando cabeçalhos de banca como delimitador.
     Padrão: "(BANCA/ÓRGÃO/ANO) Enunciado..."
     """
     questions: list[dict] = []
-    current_topic = lesson_topic
 
     # Dividir texto em blocos por cabeçalho (BANCA/...)
     # Padrões: (FGV/TJ-BA/2015), (STN/Analista...), (2016/FCC/ARSETE/Economista)
@@ -324,27 +299,13 @@ def _extract_by_banca_blocks(text: str, source: str, lesson_topic: str) -> list[
         has_inline_gab = bool(GABA_INLINE_LETRA_RE.search(part) or GABA_INLINE_CE_RE.search(part))
 
         if not has_options or not (has_comment or has_inline_gab):
-            # Pode ser cabeçalho de tópico sem questão
-            first_line = part.split("\n")[0].strip()
-            if _is_topic_candidate(first_line) and not QUESTION_BANCA_HEADER_RE.match(first_line):
-                current_topic = first_line[:100]
             continue
 
-        q = _parse_commented_block(part, source, current_topic)
+        q = _parse_commented_block(part, source, lesson_topic)
         if q:
             questions.append(q)
 
     return questions
-
-
-def _detect_first_topic(text: str) -> str:
-    for line in text.split("\n")[:80]:
-        s = line.strip()
-        if _is_topic_candidate(s) and not QUESTION_BANCA_HEADER_RE.match(s):
-            # Verificar se parece um título real (tem palavra com >=4 letras)
-            if re.search(r'[A-Za-záàâãéêíóôõú]{4,}', s):
-                return s[:100]
-    return ""
 
 
 def _split_into_blocks(text: str) -> list[tuple[Optional[int], str]]:
@@ -731,29 +692,44 @@ def _extract_source_year(statement: str, default_source: str) -> tuple[str, Opti
             
     return source, year
 
+_INDEX_TITLE = re.compile(r"^\s*(?:sumário|índice)\s*$", re.IGNORECASE)
+_INDEX_ENTRY = re.compile(r"^\s*(?:\d{1,2}(?:\.\d{1,2})*\s*(?:[.)–-]\s*|\s+))?(?P<title>[^.]+?)\s*\.{3,}\s*\d+\s*$")
+_IGNORED_INDEX_ENTRY = re.compile(
+    r"^(?:abertura|apresentação|considerações|introdução|avisos?|questões|lista de questões|gabarito|referências)\b",
+    re.IGNORECASE,
+)
+_DATE_INDEX_ENTRY = re.compile(
+    r"^\d{1,2}\s+de\s+(?:janeiro|fevereiro|março|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro)\b",
+    re.IGNORECASE,
+)
+
+
+def _topic_from_index(text: str) -> str | None:
+    lines = text.splitlines()
+    for i, line in enumerate(lines):
+        if not _INDEX_TITLE.fullmatch(line):
+            continue
+        for entry in lines[i + 1:]:
+            match = _INDEX_ENTRY.fullmatch(entry)
+            if not match:
+                continue
+            topic = " ".join(match["title"].split())
+            if (5 <= len(topic) <= 120 and topic[0].isalpha()
+                    and not _IGNORED_INDEX_ENTRY.search(topic)
+                    and not _DATE_INDEX_ENTRY.search(entry.strip())):
+                return topic
+    return None
+
+
 def extract_lesson_topic(pdf_path: Path) -> str:
-    """Extrai o tema da aula baseado no índice do PDF."""
+    """Use somente entradas claras do sumário; não transforme enunciados em tópicos."""
     try:
         import pdfplumber
         with pdfplumber.open(str(pdf_path)) as pdf:
             for page in pdf.pages[:6]:
-                text = page.extract_text()
-                if not text:
-                    continue
-                
-                # Clean up tracking dots
-                text = text.replace('.', '')
-                lines = text.split('\n')
-                for line in lines:
-                    line = line.strip()
-                    nospaces = line.replace(' ', '')
-                    m = re.match(r'^(?:[1-9]|0[1-9])[)\-\.]?([A-ZÁÀÂÃÉÊÍÓÔÕÚa-záàâãéêíóôõú].+?)(?:\d+$|$)', nospaces)
-                    if m:
-                        topic = m.group(1).strip()
-                        topic = re.sub(r'([a-zà-ú])([A-ZÁ-Ú])', r'\1 \2', topic)
-                        ignore_words = r'abertura|apresentação|considerações|introdução|aviso|janeiro|fevereiro|março|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro'
-                        if not re.search(ignore_words, topic, re.IGNORECASE):
-                            return topic
-    except Exception as e:
-        logger.error(f"Erro ao extrair tópico de {pdf_path}: {e}")
+                topic = _topic_from_index(page.extract_text() or "")
+                if topic:
+                    return topic
+    except Exception as exc:
+        logger.error("Erro ao extrair tópico de %s: %s", pdf_path, exc)
     return "Geral"

@@ -1,17 +1,17 @@
 from typing import Optional
+from urllib.parse import urlencode
 from fastapi import APIRouter, Depends, Request, Query, HTTPException
 from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel
 from datetime import datetime, timedelta
 
-from app.core.infrastructure.auth import get_current_user_id
+from app.core.infrastructure.auth import get_current_user_id, get_optional_user_id
 from app.core.infrastructure.database.session import get_db
 from sqlalchemy.orm import Session
 from app.core.application.use_cases.get_questions import GetQuestionsUseCase
-from app.core.infrastructure.database.repositories.question_repo import (
-    SqliteQuestionRepository, SqliteSubjectRepository
-)
+from app.core.infrastructure.database.repositories.question_repo import SqliteQuestionRepository
+from app.core.infrastructure.database.models import QuestionModel, SpacedReviewModel
 
 router = APIRouter(prefix="/questions", tags=["questions"])
 templates = Jinja2Templates(directory="app/presentation/web/templates")
@@ -29,7 +29,7 @@ def list_questions(
     get_current_user_id(request, db)
 
     use_case = GetQuestionsUseCase(db)
-    filter_options = use_case.get_filter_options()
+    filter_options = use_case.get_filter_options(subject_id)
     result = use_case.execute(page=page, limit=20, subject_id=subject_id, topic=topic, source=source)
 
     return templates.TemplateResponse("questions.html", {
@@ -53,6 +53,7 @@ def question_detail(
     question_id: int,
     subject_id: Optional[int] = Query(None),
     topic: Optional[str] = Query(None),
+    source: Optional[str] = Query(None),
     db: Session = Depends(get_db),
 ):
     """Exibe uma questão individualmente com gabarito imediato ao clicar."""
@@ -64,14 +65,7 @@ def question_detail(
         raise HTTPException(status_code=404, detail="Questão não encontrada")
 
     # Busca IDs vizinhos (prev / next) dentro do mesmo filtro
-    from app.core.infrastructure.database.models import QuestionModel
-    from sqlalchemy import func
-
-    base = db.query(QuestionModel.id)
-    if subject_id:
-        base = base.filter(QuestionModel.subject_id == subject_id)
-    if topic:
-        base = base.filter(QuestionModel.topic.ilike(f"%{topic}%"))
+    base = GetQuestionsUseCase(db).filtered(db.query(QuestionModel.id), subject_id, topic, source)
     base = base.order_by(QuestionModel.id)
     ids = [row[0] for row in base.all()]
 
@@ -79,27 +73,27 @@ def question_detail(
     prev_id = ids[idx - 1] if idx > 0 else None
     next_id = ids[idx + 1] if idx >= 0 and idx < len(ids) - 1 else None
 
+    active_filters = {k: v for k, v in {"subject_id": subject_id, "topic": topic, "source": source}.items() if v is not None and v != ""}
+    query_suffix = "?" + urlencode(active_filters) if active_filters else ""
     return templates.TemplateResponse("question_detail.html", {
         "request": request,
         "question": question,
         "prev_id": prev_id,
         "next_id": next_id,
         "subject_id": subject_id,
-        "topic": topic,
+        "query_suffix": query_suffix,
         "total_in_filter": len(ids),
         "position": idx + 1 if idx >= 0 else 0,
     })
 
 
+@router.get("/api/topics")
 @router.get("/api/subjects/{subject_id}/topics")
-def get_subject_topics(subject_id: int, db: Session = Depends(get_db)):
-    from app.core.infrastructure.database.models import QuestionModel
-    topics = [t[0] for t in db.query(QuestionModel.topic).filter(
-        QuestionModel.subject_id == subject_id,
-        QuestionModel.topic != "",
-        QuestionModel.topic.isnot(None)
-    ).distinct().all()]
-    return {"topics": topics}
+def get_subject_topics(request: Request, subject_id: Optional[int] = None, db: Session = Depends(get_db)):
+    if get_optional_user_id(request, db) is None:
+        raise HTTPException(status_code=401, detail="Sessão expirada.")
+    return {"topics": GetQuestionsUseCase(db).list_topics(subject_id)}
+
 
 class AnswerSubmit(BaseModel):
     selected_label: str
@@ -111,16 +105,21 @@ def check_question_answer(
     payload: AnswerSubmit,
     db: Session = Depends(get_db)
 ):
-    user_id = get_current_user_id(request, db)
-    
-    from app.core.infrastructure.database.models import QuestionModel, OptionModel, SpacedReviewModel
+    user_id = get_optional_user_id(request, db)
+    if user_id is None:
+        raise HTTPException(status_code=401, detail="Sessão expirada.")
     
     question = db.query(QuestionModel).filter_by(id=question_id).first()
     if not question:
         raise HTTPException(status_code=404, detail="Questão não encontrada")
         
-    correct_opt = next((o for o in question.options if o.is_correct), None)
-    is_correct = (correct_opt is not None and correct_opt.label == payload.selected_label)
+    if payload.selected_label not in {option.label for option in question.options}:
+        raise HTTPException(status_code=422, detail="Alternativa inválida")
+    correct_options = [option for option in question.options if option.is_correct]
+    if len(correct_options) != 1:
+        raise HTTPException(status_code=409, detail="Questão sem gabarito confiável.")
+    correct_opt = correct_options[0]
+    is_correct = correct_opt.label == payload.selected_label
     
     # Atualiza ou cria revisão espaçada
     review = db.query(SpacedReviewModel).filter_by(user_id=user_id, question_id=question_id).first()

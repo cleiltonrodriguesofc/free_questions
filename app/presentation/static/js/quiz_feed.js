@@ -1,23 +1,30 @@
-function loadTopics(subjectId) {
+let topicsRequest;
+async function loadTopics(subjectId) {
     const topicSelect = document.getElementById('topic');
-    if (!subjectId) {
-        // Se escolheu "Todas as disciplinas", não limpa os tópicos ou recarrega a página
-        // Depende de como queremos, mas o normal é submeter o form ou deixar limpo.
-        return;
+    const status = document.getElementById('topic-status');
+    topicsRequest?.abort();
+    const controller = new AbortController();
+    topicsRequest = controller;
+    topicSelect.replaceChildren(new Option('Todos os conteúdos', ''));
+    topicSelect.disabled = true;
+    status.textContent = 'Carregando tópicos…';
+    try {
+        const endpoint = subjectId
+            ? `/questions/api/subjects/${encodeURIComponent(subjectId)}/topics`
+            : '/questions/api/topics';
+        const res = await fetch(endpoint, { signal: controller.signal });
+        if (!res.ok) throw new Error('Não foi possível carregar os tópicos.');
+        const { topics } = await res.json();
+        if (controller.signal.aborted) return;
+        topicSelect.append(...topics.map(topic => new Option(topic, topic)));
+        status.textContent = '';
+    } catch (error) {
+        if (!controller.signal.aborted) {
+            status.textContent = 'Não foi possível carregar os tópicos. Toque em Filtrar para atualizar.';
+        }
+    } finally {
+        if (!controller.signal.aborted) topicSelect.disabled = false;
     }
-    
-    fetch(`/questions/api/subjects/${subjectId}/topics`)
-        .then(res => res.json())
-        .then(data => {
-            topicSelect.innerHTML = '<option value="">Todos os Conteúdos</option>';
-            data.topics.forEach(t => {
-                const opt = document.createElement('option');
-                opt.value = t;
-                opt.textContent = t;
-                topicSelect.appendChild(opt);
-            });
-        })
-        .catch(err => console.error("Erro ao carregar tópicos:", err));
 }
 
 let selectedAnswers = {};
@@ -58,7 +65,14 @@ function submitAnswer(questionId) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ selected_label: label })
     })
-    .then(res => res.json())
+    .then(async res => {
+        const data = await res.json();
+        if (!res.ok) {
+            throw new Error(res.status === 401 ? 'Sessão expirada. Entra novamente para responder.' :
+                (typeof data.detail === 'string' ? data.detail : 'Não foi possível enviar a resposta.'));
+        }
+        return data;
+    })
     .then(data => {
         btn.style.display = 'none';
         
@@ -109,6 +123,8 @@ function submitAnswer(questionId) {
         console.error(err);
         btn.disabled = false;
         btn.innerHTML = 'Responder';
-        alert('Erro ao enviar resposta. Tente novamente.');
+        const feedback = document.getElementById(`feedback-${questionId}`);
+        feedback.style.display = 'inline-flex';
+        feedback.textContent = err.message;
     });
 }

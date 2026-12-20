@@ -11,7 +11,7 @@
 </div>
 
 <div class="card" style="margin-bottom: 2rem;">
-    <form method="GET" action="/questions/" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem; align-items: end;">
+    <form method="GET" action="/questions/" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 1rem; align-items: end;">
         <div class="form-group" style="margin-bottom: 0;">
             <label for="subject_id" class="form-label">Disciplina</label>
             <select class="form-input" id="subject_id" name="subject_id" onchange="loadTopics(this.value)">
@@ -33,6 +33,7 @@
                 </option>
                 {% endfor %}
             </select>
+            <small id="topic-status" role="status"></small>
         </div>
         <div class="form-group" style="margin-bottom: 0;">
             <label for="source" class="form-label">Banca / Fonte</label>
@@ -56,7 +57,7 @@
 
 <div style="margin-bottom: 1.5rem; color: var(--text-secondary); font-size: 0.9rem;">
     Encontradas <strong style="color: var(--text-primary);">{{ total }}</strong> questões. 
-    Página <strong style="color: var(--text-primary);">{{ page }}</strong> de <strong style="color: var(--text-primary);">{{ total_pages }}</strong>.
+    {% if total_pages %}Página <strong style="color: var(--text-primary);">{{ page }}</strong> de <strong style="color: var(--text-primary);">{{ total_pages }}</strong>.{% endif %}
 </div>
 
 <div style="display: flex; flex-direction: column; gap: 1.25rem;">
@@ -100,7 +101,7 @@
 
             <!-- Botão Responder / Feedback inline -->
             <div style="display: flex; justify-content: flex-end; align-items: center; margin-top: 1rem; flex-wrap: wrap; gap: 1rem;">
-                <div id="feedback-{{ q.id }}" style="display:none; align-items:center; gap: 0.5rem; padding: 0.5rem 1rem; border-radius: 20px; font-weight: 700; font-size: 0.9rem;"></div>
+                <div id="feedback-{{ q.id }}" role="status" style="display:none; align-items:center; gap: 0.5rem; padding: 0.5rem 1rem; border-radius: 20px; font-weight: 700; font-size: 0.9rem;"></div>
                 <button id="btn-submit-{{ q.id }}" class="btn btn-primary" style="font-size: 0.85rem;" onclick="submitAnswer({{ q.id }})" disabled>
                     Responder
                 </button>

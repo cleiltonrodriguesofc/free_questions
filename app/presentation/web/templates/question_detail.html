@@ -87,14 +87,14 @@
       <!-- Navegação para próxima questão -->
       <div style="display:flex;gap:0.75rem;margin-top:1.25rem;flex-wrap:wrap;">
         {% if prev_id %}
-        <a href="/questions/{{ prev_id }}{{ '?subject_id=' ~ subject_id if subject_id else '' }}"
+        <a href="/questions/{{ prev_id }}{{ query_suffix }}"
            class="btn btn-ghost" id="btn-prev-q">← Anterior</a>
         {% endif %}
         {% if next_id %}
-        <a href="/questions/{{ next_id }}{{ '?subject_id=' ~ subject_id if subject_id else '' }}"
+        <a href="/questions/{{ next_id }}{{ query_suffix }}"
            class="btn btn-primary" id="btn-next-q">Próxima →</a>
         {% else %}
-        <a href="/questions{{ '?subject_id=' ~ subject_id if subject_id else '' }}"
+        <a href="/questions{{ query_suffix }}"
            class="btn btn-primary" id="btn-back-list">Voltar à lista</a>
         {% endif %}
       </div>

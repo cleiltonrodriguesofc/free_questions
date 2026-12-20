@@ -1,11 +1,22 @@
 from typing import Optional
-from sqlalchemy.orm import Session
-from sqlalchemy import func
+
+from sqlalchemy.orm import Session, selectinload
+
 from app.core.infrastructure.database.models import QuestionModel, SubjectModel
+
 
 class GetQuestionsUseCase:
     def __init__(self, db: Session):
         self.db = db
+
+    def filtered(self, query, subject_id=None, topic=None, source=None):
+        if subject_id is not None:
+            query = query.filter(QuestionModel.subject_id == subject_id)
+        if topic:
+            query = query.filter(QuestionModel.topic == topic)
+        if source:
+            query = query.filter(QuestionModel.source == source)
+        return query
 
     def execute(
         self,
@@ -13,45 +24,31 @@ class GetQuestionsUseCase:
         limit: int = 20,
         subject_id: Optional[int] = None,
         topic: Optional[str] = None,
-        source: Optional[str] = None
+        source: Optional[str] = None,
     ):
-        query = self.db.query(QuestionModel)
+        query = self.filtered(self.db.query(QuestionModel), subject_id, topic, source)
+        total = query.count()
+        total_pages = (total + limit - 1) // limit
+        page = min(page, total_pages or 1)
+        questions = (
+            query.options(selectinload(QuestionModel.options), selectinload(QuestionModel.subject))
+            .order_by(QuestionModel.id)
+            .offset((page - 1) * limit)
+            .limit(limit)
+            .all()
+        )
+        return {"items": questions, "total": total, "page": page, "limit": limit, "total_pages": total_pages}
 
-        if subject_id:
-            query = query.filter(QuestionModel.subject_id == subject_id)
-        
-        if topic:
-            query = query.filter(QuestionModel.topic.ilike(f"%{topic}%"))
-            
-        if source:
-            query = query.filter(QuestionModel.source.ilike(f"%{source}%"))
+    def list_topics(self, subject_id=None):
+        topics = self.filtered(self.db.query(QuestionModel.topic), subject_id=subject_id)
+        return [value for (value,) in topics.filter(QuestionModel.topic != "").distinct()
+                .order_by(QuestionModel.topic).all() if value.strip()]
 
-        total_questions = query.count()
-        
-        # Pagination
-        offset = (page - 1) * limit
-        questions = query.order_by(QuestionModel.id.asc()).offset(offset).limit(limit).all()
-
-        return {
-            "items": questions,
-            "total": total_questions,
-            "page": page,
-            "limit": limit,
-            "total_pages": (total_questions + limit - 1) // limit
-        }
-
-    def get_filter_options(self):
-        """Retorna as opções disponíveis para os filtros (disciplinas, fontes, tópicos únicos)"""
+    def get_filter_options(self, subject_id=None):
         subjects = self.db.query(SubjectModel).order_by(SubjectModel.name).all()
-        
-        # Pega as bancas únicas (ex: Cebraspe, FCC, etc)
-        sources = [s[0] for s in self.db.query(QuestionModel.source).distinct().filter(QuestionModel.source != "").all()]
-        
-        # Pega tópicos únicos
-        topics = [t[0] for t in self.db.query(QuestionModel.topic).distinct().filter(QuestionModel.topic != "").all()]
-        
+        sources = self.db.query(QuestionModel.source).filter(QuestionModel.source != "").distinct()
         return {
             "subjects": subjects,
-            "sources": sources,
-            "topics": topics
+            "sources": [value for (value,) in sources.order_by(QuestionModel.source).all()],
+            "topics": self.list_topics(subject_id),
         }
