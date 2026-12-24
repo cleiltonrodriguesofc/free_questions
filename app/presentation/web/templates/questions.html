@@ -10,8 +10,18 @@
     </div>
 </div>
 
+<nav aria-label="Treino de TI bancária" style="display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;margin-bottom:1rem">
+    <strong>TI bancária</strong>
+    {% for subject in subjects if subject.slug in ['ti-bancaria-bnb','ti-bancaria-basa','ti-bancaria-bb','ti-bancaria-caixa'] %}
+    <a class="btn btn-ghost" href="/questions/?subject_id={{ subject.id }}"
+       {% if current_subject_id == subject.id %}aria-current="page"{% endif %}>{{ subject.name.split('·')[-1].strip() }}</a>
+    {% else %}
+    <span>Aguardando importação de questões.</span>
+    {% endfor %}
+    <a href="/questions/">Todas as disciplinas</a>
+</nav>
 <div class="card" style="margin-bottom: 2rem;">
-    <form method="GET" action="/questions/" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 1rem; align-items: end;">
+    <form onsubmit="if (!this.elements.subject_id.value) this.elements.subject_id.disabled=true" method="GET" action="/questions/" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 1rem; align-items: end;">
         <div class="form-group" style="margin-bottom: 0;">
             <label for="subject_id" class="form-label">Disciplina</label>
             <select class="form-input" id="subject_id" name="subject_id" onchange="loadTopics(this.value)">
