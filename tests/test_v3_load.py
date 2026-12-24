@@ -36,3 +36,16 @@ class LoadTests(unittest.TestCase):
                 (root/(name+".json")).write_text(json.dumps(data))
             with self.assertRaisesRegex(ValueError, "alertas"):
                 prepare(root)
+
+
+class DestinationTest(unittest.TestCase):
+    def test_explicit_postgres(self):
+        from migrate_v3 import target_url
+        config = dict(DATABASE_URL="sqlite:///study.db",
+                      PROD_DATABASE_URL="postgresql://user:test@localhost:6543/postgres")
+        with self.assertRaises(ValueError):
+            target_url(config)
+        self.assertEqual(target_url(config,"PROD_DATABASE_URL").port,6543)
+        with self.assertRaises(ValueError):
+            target_url({}, "PROD_DATABASE_URL")
+        self.assertEqual(target_url({"DATABASE_URL":"postgres://localhost/test"}).host,"localhost")
