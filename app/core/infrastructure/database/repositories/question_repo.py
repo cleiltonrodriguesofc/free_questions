@@ -1,3 +1,4 @@
+from app.core.infrastructure.database.grading import active, resolve
 from typing import Optional
 from sqlalchemy.orm import Session
 from sqlalchemy import func, text
@@ -17,7 +18,7 @@ def scorable_questions(query):
                  .where(OptionModel.is_correct.is_(True))
                  .group_by(OptionModel.question_id)
                  .having(func.count() == 1))
-    return query.filter(QuestionModel.id.in_(valid_key))
+    return active(query).filter(QuestionModel.id.in_(valid_key))
 
 
 # ─── Question Repository ─────────────────────────────────────────────────────
@@ -27,16 +28,17 @@ class SqliteQuestionRepository(IQuestionRepository):
         self._db = db
 
     def _to_entity(self, m: QuestionModel) -> Question:
+        decision = resolve(m)
         opts = [
             Option(id=o.id, question_id=o.question_id, label=o.label,
-                   text=o.text, is_correct=o.is_correct)
+                   text=o.text, is_correct=o.label == decision["correct_label"])
             for o in sorted(m.options, key=lambda x: x.label)
         ]
         q = Question(
             id=m.id,
             subject_id=m.subject_id,
             statement=m.statement,
-            explanation=m.explanation or "",
+            explanation=decision["explanation"],
             difficulty=m.difficulty or "médio",
             source=m.source or "",
             year=m.year,
@@ -179,3 +181,4 @@ class SqliteUserRepository(IUserRepository):
         self._db.commit()
         self._db.refresh(m)
         return self._to_entity(m)
+
