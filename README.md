@@ -49,3 +49,51 @@ de TI, sem atribuição a editais ou bancas. Para importar provas autorizadas,
 use outro JSON com a mesma estrutura, kind igual a "prova", year inteiro e
 reference com banca, cargo, caderno e número da questão. Revise o gabarito
 antes da carga. A ferramenta lê arquivos locais, sem baixar provas.
+
+## Apostilas e provas anteriores
+
+Use a raiz do repositório e ajuste os caminhos. Guarde PDFs e lotes privados
+fora do Git. As pastas podem ter subpastas de fase, dia, matéria e aula.
+O banco indica o alvo do treino. A fonte continua identificada como apostila.
+
+```sh
+python extract_bank_it.py BNB "../BNB TI - Pre-Edital" ../bnb-aulas.json
+python extract_bank_it.py BASA "../BASA TC TI - Estudo por Fases" ../basa-aulas.json
+```
+
+Para restringir a matérias, acrescente por exemplo
+`--filter "Dados|Software|Programacao|Redes"`. Sem filtro entram também
+as matérias básicas. As pastas provas ficam separadas. O extrator v2 requer texto
+selecionável. Confira o relatório de arquivos sem questões, alternativas,
+comentários e gabaritos antes de importar. Use um nome de saída novo por execução.
+
+### Provas
+
+```sh
+python extract_exam.py ../bnb-revisao.json --bnb2022 ../provas/bnb
+python extract_exam.py ../bb-revisao.json --pdf ../provas/bb/prova.pdf --key ../bb.txt --bank BB --year 2023 --reference "Cesgranrio TI versão 1"
+```
+
+O primeiro comando baixa do Cebraspe o caderno 772_BNB_001_01 e o gabarito
+definitivo. A correção usa a transcrição do gabarito desse caderno no código.
+O segundo é um exemplo para provas com alternativas (A) a (E) em linhas
+separadas. Informe um TXT com pares como 1 A, 2 B, 3 X (anulada), somente
+da versão e das questões desejadas. Ajuste --columns 1 para coluna única
+e --ce para certo/errado. Confira sempre os enunciados na página indicada,
+incluindo textos de apoio, figuras, tabelas e código. Corrija os recortes,
+defina topic e marque review como false em cada item conferido. Remova
+itens incompletos. A importação recusa pendências.
+
+- [BASA 2024](https://www.qconcursos.com/questoes-de-concursos/provas/cesgranrio-2024-banco-da-amazonia-tecnico-cientifico-tecnologia-da-informacao)
+- [BB 2023](https://www.qconcursos.com/questoes-de-concursos/provas/cesgranrio-2023-banco-do-brasil-agente-de-tecnologia-microrregiao-158-ti)
+- [Caixa 2024](https://www.qconcursos.com/questoes-de-concursos/provas/cesgranrio-2024-caixa-tecnico-bancario-novo-tecnologia-da-informacao)
+
+### Importação após revisão
+
+```sh
+python import_bank_it.py ../bnb-aulas.json
+python import_bank_it.py ../bnb-aulas.json --apply
+```
+
+Repita para cada lote conferido. Para um banco novo, inicialize a aplicação
+antes da simulação. Não publique material privado sem autorização.
