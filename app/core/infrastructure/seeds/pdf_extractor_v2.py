@@ -26,7 +26,7 @@ OPTION_RE = re.compile(r"^\s*[([]?\s*([AaBbCcDdEe])\s*[)\].]\s*(.+)", re.DOTALL)
 # Gabarito inline (questões comentadas): "Gabarito: Letra B." / "Gabarito: CERTO."
 # Também: Gabarito: "d" / Gabarito: 'A'
 GABA_INLINE_LETRA_RE = re.compile(
-    r"gabarito\s*[:–\-]\s*(?:letra\s+)?[\"']?([a-eA-E])[\"']?[.\s,)”]",
+    r"gabarito\s*[:–\-]\s*(?:letra\s+)?[\"']?([a-eA-E])[\"']?(?:[.\s,)”]|$)",
     re.IGNORECASE,
 )
 GABA_INLINE_CE_RE = re.compile(
@@ -45,7 +45,7 @@ GABA_TABLE_LETRAS_RE = re.compile(
 
 # Início de bloco de comentário dentro de questão comentada
 COMMENT_START_RE = re.compile(
-    r"^\s*(?:comentário|comentario|justificativa|resolução|resolucao|explicação"
+    r"^\s*(?:comentários?|comentarios?|justificativa|resolução|resolucao|explicação"
     r"|comentários?)\s*[:–\-]?\s*",
     re.IGNORECASE,
 )
@@ -58,8 +58,8 @@ GABA_SECTION_RE = re.compile(
 
 # Questão numerada (lista de questões ou questão comentada)
 QUESTION_NUM_RE = re.compile(
-    r"^(?P<num>\d{1,3})\s*[.)]\s*(?=[A-ZÁÀÂÃÉÊÍÓÔÕÚ\(])",
-    re.MULTILINE,
+    r"^[ \t]*(?:questão[ \t]+)?(?P<num>\d{1,3})[ \t]*(?:[.)]|[-–—](?=\s))[ \t]*(?!\d)",
+    re.IGNORECASE | re.MULTILINE,
 )
 
 # Cabeçalho de tópico na seção de lista
@@ -115,11 +115,41 @@ SECTION_TOPIC_RE = re.compile(
 
 
 def clean_text(text: str) -> str:
-    """Adiciona espaço após pontuação colada com letra."""
-    if not text:
-        return text
-    text = re.sub(r"(?<=[a-zA-ZÀ-ú])([,.;:])(?=[a-zA-ZÀ-ú])", r"\1 ", text)
-    return text.strip()
+    """Preserva notação técnica, URLs e pontuação do original."""
+    return text.replace("\u00ad", "").replace("\u00a0", " ").strip()
+
+
+SUPPORT = re.compile(
+    r"(?im)^[ \t]*(?:leia o )?texto[^\n]{0,55}?\b(?:questões|itens)\s+"
+    r"(\d{1,3})\s*(?:a|até|e|[-–])\s*(\d{1,3})\s*[:.]?[ \t]*$"
+)
+
+
+def prepare(text):
+    """Vincula textos apenas a intervalos explicitamente identificados."""
+    text = re.sub(r"(?im)^[ \t]*questão\s+(\d{1,3})\b[ \t]*[.):-]?[ \t]*",
+                  r"\1. ", text)
+    text = re.sub(r"(?m)^(\d{1,3})[ \t]*[-–—][ \t]+", r"\1. ", text)
+    passages = {}
+    for header in reversed(list(SUPPORT.finditer(text))):
+        first, last = map(int, header.groups())
+        start = QUESTION_NUM_RE.search(text, header.end())
+        if not start or int(start['num']) != first or not first <= last <= first + 50:
+            continue
+        passage = text[header.end():start.start()].strip()
+        if not passage or len(passage) > 15000:
+            continue
+        token = f"FQBASE{len(passages)}FQ"
+        passages[token] = passage
+        end = start.start()
+        for expected in range(first, last + 1):
+            marker = QUESTION_NUM_RE.search(text, end)
+            if not marker or int(marker['num']) != expected:
+                break
+            end = marker.end()
+            text = text[:end] + token + " " + text[end:]
+        text = text[:header.start()] + text[start.start():]
+    return text, passages
 
 
 def extract_questions_from_pdf(pdf_path: str | Path, source_label: str = "") -> list[dict]:
@@ -146,6 +176,8 @@ def extract_questions_from_pdf(pdf_path: str | Path, source_label: str = "") -> 
 
     full_text = "\n".join(raw_pages)
 
+    full_text, passages = prepare(full_text)
+
     # Determinar o Tema Principal da Aula
     lesson_topic = extract_lesson_topic(path)
     
@@ -158,11 +190,16 @@ def extract_questions_from_pdf(pdf_path: str | Path, source_label: str = "") -> 
     # 3. Extrair lista de questões (com tópicos e gabarito via tabela)
     listed = _extract_listed_questions(full_text, source_label, gabarito_map, lesson_topic)
 
+    for q in commented + listed:
+        token, *body = q["statement"].split(maxsplit=1)
+        if token in passages:
+            q["statement"] = "Texto de apoio:\n" + passages[token] + "\n\nQuestão:\n" + (body[0] if body else "")
+
     # Deduplicar: preferir comentadas (têm explicação)
     all_questions = _deduplicate(commented, listed)
 
     logger.info(f"  → {len(all_questions)} questões ({len(commented)} comentadas + {len(listed)} da lista) de {path.name} (Tema: {lesson_topic})")
-    return all_questions
+    return [q for q in all_questions if not re.search(r"FQBASE\d+FQ", str(q))]
 
 
 def _extract_pages(path: Path) -> list[str]:
@@ -171,12 +208,8 @@ def _extract_pages(path: Path) -> list[str]:
     pages = []
     with pdfplumber.open(str(path)) as pdf:
         for page in pdf.pages:
-            # Crop 10% topo/base para remover cabeçalho/rodapé de página
-            h = float(page.height)
-            w = float(page.width)
-            bbox = (0, h * 0.10, w, h * 0.90)
-            cropped = page.crop(bbox)
-            text = cropped.extract_text(x_tolerance=2.0, y_tolerance=3.0) or ""
+            # Espaços estreitos entre palavras não devem desaparecer.
+            text = page.extract_text(x_tolerance=1.0, y_tolerance=3.0) or ""
             if text:
                 pages.append(_strip_footer_lines(text))
     return pages
@@ -212,6 +245,7 @@ def _extract_gabarito_table(text: str) -> dict[int, str]:
                 break
             gab_lines.append(stripped)
 
+    conflicts = set()
     gab_text = " ".join(gab_lines)
 
     # Padrão "1. A" ou "1 A" ou "1. LETRA A" ou "1. CERTO"
@@ -226,16 +260,11 @@ def _extract_gabarito_table(text: str) -> dict[int, str]:
             val = "C"
         elif val in ("ERRADO", "FALSO"):
             val = "E"
-        if num not in result:  # primeiro encontrado prevalece
-            result[num] = val
-
-    # Fallback: varrer as últimas 4000 chars do texto inteiro
-    if not result:
-        for m in GABA_TABLE_LETRAS_RE.finditer(text[-4000:]):
-            num = int(m.group(1))
-            if num not in result:
-                result[num] = m.group(2).upper()
-
+        if num in result and result[num] != val:
+            conflicts.add(num)
+        result[num] = val
+    for number in conflicts:
+        result.pop(number, None)
     return result
 
 
@@ -270,7 +299,7 @@ def _extract_commented_questions(text: str, source: str, lesson_topic: str) -> l
 
     # Fallback: divisão por cabeçalho de banca entre parênteses
     banca_questions = _extract_by_banca_blocks(text, source, lesson_topic)
-    return banca_questions if banca_questions else numbered_commented
+    return numbered_commented or banca_questions
 
 
 def _extract_by_banca_blocks(text: str, source: str, lesson_topic: str) -> list[dict]:
@@ -294,7 +323,7 @@ def _extract_by_banca_blocks(text: str, source: str, lesson_topic: str) -> list[
             continue
 
         # Precisa ter alternativas e comentário/gabarito inline
-        has_options = bool(OPTION_RE.search(part))
+        has_options = any(OPTION_RE.match(line) for line in part.splitlines())
         has_comment = bool(COMMENT_START_RE.search(part))
         has_inline_gab = bool(GABA_INLINE_LETRA_RE.search(part) or GABA_INLINE_CE_RE.search(part))
 
@@ -310,10 +339,7 @@ def _extract_by_banca_blocks(text: str, source: str, lesson_topic: str) -> list[
 
 def _split_into_blocks(text: str) -> list[tuple[Optional[int], str]]:
     """Divide texto em blocos por questão numerada '1.' '2.' etc."""
-    pattern = re.compile(
-        r"(?:^|\n)\s*(\d{1,3})\s*[.)]\s*(?=[A-ZÁÀÂÃÉÊÍÓÔÕÚ\(])",
-        re.MULTILINE,
-    )
+    pattern = QUESTION_NUM_RE
     matches = list(pattern.finditer(text))
     if not matches:
         return []
@@ -450,7 +476,7 @@ def _parse_commented_block(block: str, source: str, topic: str) -> Optional[dict
         else:
             return None
 
-    if len(options) < 2:
+    if not 2 <= len(options) <= 5 or len({o["label"] for o in options}) != len(options):
         return None
 
     # Aplicar gabarito
@@ -463,7 +489,7 @@ def _parse_commented_block(block: str, source: str, topic: str) -> Optional[dict
 
     return {
         "statement": statement,
-        "options": options[:5],
+        "options": options,
         "explanation": explanation,
         "source": src,
         "year": year,
@@ -523,7 +549,7 @@ def _extract_listed_questions(text: str, source: str, gabarito_map: dict[int, st
                         {"label": "E", "text": "Errado", "is_correct": False},
                     ]
 
-                if opts and len(opts) >= 2:
+                if 2 <= len(opts) <= 5 and len({o["label"] for o in opts}) == len(opts):
                     # Aplicar gabarito
                     correct = gabarito_map.get(current_question_num)
                     if correct:
@@ -533,7 +559,7 @@ def _extract_listed_questions(text: str, source: str, gabarito_map: dict[int, st
                     src, year = _extract_source_year(stmt, source)
                     questions.append({
                         "statement": stmt,
-                        "options": opts[:5],
+                        "options": opts,
                         "explanation": "",
                         "source": src,
                         "year": year,
@@ -558,7 +584,7 @@ def _extract_listed_questions(text: str, source: str, gabarito_map: dict[int, st
             break
 
         # Detectar número de questão
-        num_m = re.match(r"^(\d{1,3})\s*[.)]\s*(?=[A-ZÁÀÂÃÉÊÍÓÔÕÚ\(])", stripped)
+        num_m = QUESTION_NUM_RE.match(stripped)
         if num_m:
             _flush_question()
             current_question_num = int(num_m.group(1))
@@ -601,7 +627,7 @@ def _find_list_section_start(text: str) -> int:
     """
     # Tentar marcador explícito
     marker_re = re.compile(
-        r"lista\s+das?\s+questões?\s+comentadas?|questões?\s+(?:de\s+)?concurso",
+        r"lista\s+(?:d[ae]s?\s+)?questões(?:\s+comentadas)?|questões?\s+(?:de\s+)?concurso",
         re.IGNORECASE,
     )
     m = marker_re.search(text)
@@ -638,13 +664,13 @@ def _deduplicate(commented: list[dict], listed: list[dict]) -> list[dict]:
     result: list[dict] = []
 
     for q in commented:
-        key = q["statement"][:80].lower().strip()
+        key = q["statement"].casefold().strip()
         if key not in seen:
             seen.add(key)
             result.append(q)
 
     for q in listed:
-        key = q["statement"][:80].lower().strip()
+        key = q["statement"].casefold().strip()
         if key not in seen:
             seen.add(key)
             result.append(q)
