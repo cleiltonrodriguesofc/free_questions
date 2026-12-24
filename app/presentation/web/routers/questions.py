@@ -35,6 +35,20 @@ def crop(request: Request, question_id: int, position: int, db: Session = Depend
                     headers={"Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff"})
 
 
+from app.core.application.use_cases.contest import PROFILES, selection
+
+
+def contest_filter(request, db):
+    values = {key: request.query_params.get(key, "") for key in ("contest", "education", "difficulty")}
+    if (values["contest"] not in ("", *PROFILES)
+            or values["education"] not in ("", "higher", "unknown", "lower")
+            or values["difficulty"] not in ("", "medium", "hard", "unknown", "easy")):
+        raise HTTPException(422, "Filtro inválido")
+    active = {k: v for k, v in values.items() if v}
+    ids = selection(db, *values.values()) if active else None
+    return GetQuestionsUseCase(db, ids), active
+
+
 @router.get("/", response_class=HTMLResponse)
 def list_questions(
     request: Request,
@@ -46,12 +60,13 @@ def list_questions(
 ):
     get_current_user_id(request, db)
 
-    use_case = GetQuestionsUseCase(db)
+    use_case, active = contest_filter(request, db)
     filter_options = use_case.get_filter_options(subject_id)
     result = use_case.execute(page=page, limit=20, subject_id=subject_id, topic=topic, source=source)
 
     return templates.TemplateResponse("questions.html", {
         "request": request,
+        "profiles": PROFILES, "filters": active, "suffix": urlencode(active),
         "questions": result["items"],
         "crops": crop_positions(db, [q.id for q in result["items"]]),
         "total": result["total"],
@@ -84,7 +99,8 @@ def question_detail(
         raise HTTPException(status_code=404, detail="Questão não encontrada")
 
     # Busca IDs vizinhos (prev / next) dentro do mesmo filtro
-    base = GetQuestionsUseCase(db).filtered(db.query(QuestionModel.id), subject_id, topic, source)
+    use_case, active = contest_filter(request, db)
+    base = use_case.filtered(db.query(QuestionModel.id), subject_id, topic, source)
     base = base.order_by(QuestionModel.id)
     ids = [row[0] for row in base.all()]
 
@@ -92,7 +108,7 @@ def question_detail(
     prev_id = ids[idx - 1] if idx > 0 else None
     next_id = ids[idx + 1] if idx >= 0 and idx < len(ids) - 1 else None
 
-    active_filters = {k: v for k, v in {"subject_id": subject_id, "topic": topic, "source": source}.items() if v is not None and v != ""}
+    active_filters = {k: v for k, v in {"subject_id": subject_id, "topic": topic, "source": source, **active}.items() if v is not None and v != ""}
     query_suffix = "?" + urlencode(active_filters) if active_filters else ""
     return templates.TemplateResponse("question_detail.html", {
         "request": request,
@@ -112,7 +128,7 @@ def question_detail(
 def get_subject_topics(request: Request, subject_id: Optional[int] = None, db: Session = Depends(get_db)):
     if get_optional_user_id(request, db) is None:
         raise HTTPException(status_code=401, detail="Sessão expirada.")
-    return {"topics": GetQuestionsUseCase(db).list_topics(subject_id)}
+    return {"topics": contest_filter(request, db)[0].list_topics(subject_id)}
 
 
 class AnswerSubmit(BaseModel):
@@ -150,5 +166,6 @@ def check_question_answer(
         "correct_label": correct_opt.label if correct_opt else None,
         "explanation": question.explanation
     })
+
 
 
