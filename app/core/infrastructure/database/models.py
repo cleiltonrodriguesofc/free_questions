@@ -1,6 +1,6 @@
 from datetime import datetime
 from sqlalchemy import (
-    Column, Integer, String, Boolean, Float, ForeignKey, DateTime, Text
+    JSON, LargeBinary, Column, Integer, String, Boolean, Float, ForeignKey, DateTime, Text
 )
 from sqlalchemy.orm import DeclarativeBase, relationship
 
@@ -135,3 +135,21 @@ class StudyGoalModel(Base):
 
     user_id = Column(Integer, ForeignKey("users.id"), primary_key=True)
     daily_target = Column(Integer, default=20, nullable=False)
+
+
+
+
+
+class ImportedQuestion(Base):
+    __tablename__ = "fq_imports"
+    question_id = Column(Integer, ForeignKey("questions.id", ondelete="CASCADE"), primary_key=True)
+    fingerprint = Column(String(64), unique=True, nullable=False)
+    banks = Column(JSON, nullable=False)
+    origins = Column(JSON, nullable=False)
+
+
+class QuestionCrop(Base):
+    __tablename__ = "fq_crops"
+    question_id = Column(Integer, ForeignKey("questions.id", ondelete="CASCADE"), primary_key=True)
+    position = Column(Integer, primary_key=True)
+    content = Column(LargeBinary, nullable=False)
