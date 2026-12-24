@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "question_view.html" import show_question %}
 {% block title %}{{ question.subject.name if question.subject else "Questão" }} — Banco de Questões{% endblock %}
 {% block content %}
 
@@ -39,14 +40,7 @@
     </div>
 
     <!-- Enunciado -->
-    {% if crops and crops.get(question.id) %}
-    <details class="fq-crop"><summary>Ver questão original</summary>
-      {% for pos in crops[question.id] %}
-      <img loading="lazy" alt="Questão original, parte {{ loop.index }}" src="/questions/{{ question.id }}/recorte/{{ pos }}">
-      {% endfor %}
-    </details>
-    {% endif %}
-    <div class="question-statement" style="margin-bottom:1.5rem;white-space:pre-wrap;overflow-wrap:anywhere;">{{ question.statement }}</div>
+    {{ show_question(question.id, question.statement, crops) }}
 
     <!-- Opções -->
     <div class="options-list" id="options-list">
