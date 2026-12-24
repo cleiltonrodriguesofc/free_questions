@@ -1,0 +1,21 @@
+{% macro show_question(qid, statement, crops, css='question-statement') %}
+  {% set positions = crops.get(qid, []) if crops else [] %}
+  {% set s = ' ' ~ (statement | lower | replace('\n',' ')) ~ ' ' %}
+  {% set s = s | replace(',', ' ') | replace('.', ' ') | replace(':', ' ') | replace('?', ' ') | replace(')', ' ') %}
+  {% set visual = namespace(show=false) %}
+  {% for word in [' grafo ', ' grafos ', ' figura', ' diagrama', ' fluxograma', ' organograma', ' gráfico', ' imagem', ' ilustração', ' esquema a seguir', ' tabela a seguir', ' tabela abaixo', ' tabela precedente', ' tabela acima', ' tabela apresentada', ' tabela mostrada', ' tabela seguinte', ' tabela 1', ' quadro a seguir', ' quadro abaixo', ' circuito ', ' topologia apresentada'] %}
+    {% if word in s %}{% set visual.show = true %}{% endif %}
+  {% endfor %}
+  {% if positions %}
+  <details class="fq-crop"{% if visual.show %} open{% endif %}>
+    <summary>{% if visual.show %}Questão com figura · mostrar ou ocultar original{% else %}Ver questão original{% endif %}</summary>
+    {% for pos in positions %}
+      <img loading="lazy" alt="Questão original, parte {{ loop.index }}"
+           src="/questions/{{ qid }}/recorte/{{ pos }}">
+    {% endfor %}
+  </details>
+  {% endif %}
+  {% if positions and visual.show %}<details style="margin-bottom:1rem"><summary style="cursor:pointer">Ler enunciado em texto</summary>{% endif %}
+  <div class="{{ css }}" style="white-space:pre-wrap;overflow-wrap:anywhere;margin-bottom:1.5rem">{{ statement }}</div>
+  {% if positions and visual.show %}</details>{% endif %}
+{% endmacro %}
