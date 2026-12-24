@@ -21,6 +21,10 @@ def convert(q, bank, path):
                topic=topic[:120], statement=q["statement"], year=q.get("year"),
                options=[o["text"] for o in opts], answer=answer,
                explanation=q.get("explanation", ""), file=str(path))
+    from audit_questions import flags
+    reasons = flags(row["statement"], row["options"])
+    if reasons:
+        row.update(review=True, reasons=reasons)
     choices = parse(row)[-1]
     if list(choices) != [o["label"] for o in opts]:
         raise ValueError("alternativas incompletas ou fora de ordem")
@@ -69,6 +73,7 @@ def collect(root, bank, pattern=None):
 def save(rows, path):
     if not rows:
         sys.exit("Nenhuma questão válida. Confira texto selecionável, filtros e gabarito.")
+    print("Pendentes de revisão:", sum(bool(row.get("review")) for row in rows))
     with path.open("x", encoding="utf8") as out:
         json.dump(rows, out, ensure_ascii=False, indent=2)
     print(len(rows), "questões para revisar em", path)
