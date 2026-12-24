@@ -3,9 +3,9 @@
 {% block content %}
 <section class="study-hero" aria-labelledby="study-title">
   <div>
-    <p class="study-kicker">ÁREA DE ESTUDO</p>
+    <p class="study-kicker">MEU PAINEL</p>
     <h1 id="study-title">Olá, {{ user.username }}.</h1>
-    <p>Escolhe uma matéria, resolve algumas questões e acompanha tua evolução.</p>
+    <p>{% if progress.remaining %}Faltam {{ progress.remaining }} para completar a meta de hoje.{% else %}Meta diária alcançada. Confere teu desempenho abaixo.{% endif %}</p>
     <div class="study-actions">
       <a class="btn study-white" href="/questions/">Começar a estudar <span aria-hidden="true">→</span></a>
       <a class="btn study-outline" href="/quiz/custom">Montar simulado</a>
@@ -23,6 +23,32 @@
   <{% if progress.due %}a href="/quiz/review"{% else %}div{% endif %} class="study-card"><span>Revisões para hoje</span><strong>{{ progress.due }}</strong><small>{% if progress.due %}Iniciar revisão →{% else %}Nenhuma revisão pendente{% endif %}</small></{% if progress.due %}a{% else %}div{% endif %}>
 </div>
 
+<div class="study-two fq-insights">
+  <section class="study-panel">
+    <p class="study-kicker">ATIVIDADE</p><h2>Últimos sete dias</h2>
+    <div class="study-week">
+    {% for day in progress.week %}
+      <div class="study-day{% if day.today %} is-today{% endif %}" aria-label="{{ day.label }} {{ day.date }}: {{ day.count }} questões">
+        <span class="study-day-count">{{ day.count }}</span>
+        <span class="study-day-track"><span style="height:{{ day.height }}%"></span></span>
+        <strong>{{ day.label }}</strong><small>{{ day.date }}</small>
+      </div>
+    {% endfor %}
+  </div>
+</section>
+  <section class="study-panel">
+    <p class="study-kicker">ACERTOS POR MATÉRIA</p>
+    <h2>Onde focar</h2>
+    {% for row in progress.subjects[:4] %}
+      <a class="fq-score" href="/questions/?subject_id={{ row.id }}"><span>{{ row.name }}</span><b>{{ row.pct }}%</b>
+      <progress aria-label="Acertos em {{ row.name }}" value="{{ row.pct }}" max="100"></progress>
+      <small>{{ row.correct }}/{{ row.total }}</small></a>
+    {% else %}
+      <p>Aqui vão aparecer as matérias com menor percentual de acertos assim que responderes às primeiras questões.</p>
+    {% endfor %}
+    <a href="/stats">Ver desempenho completo →</a>
+  </section>
+</div>
 <div class="study-two">
   <section class="study-panel" aria-labelledby="next-step">
     <p class="study-kicker">PRÓXIMO PASSO</p>
@@ -60,3 +86,4 @@
   </div>
 </section>
 {% endblock %}
+
