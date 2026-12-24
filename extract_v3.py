@@ -16,7 +16,7 @@ KEY = re.compile(r"\b(\d{1,3})(?:\.\s*|\s+)(?:(?:LETRA\s+)?([A-E])|((?:IN)?CORRE
 NUMBER = re.compile(r"^(\d{1,3})\.\s*")
 SEP = r"(?:\s*[/–—]\s*|\s+-\s+)"
 YEAR = re.compile(r"\b(?:19|20)\d{2}\b")
-COMMENT = re.compile(r"(?im)^comentários?\s*:")
+COMMENT = re.compile(r"(?im)^(?:coment[aá]rios?|resolu[cç][aã]o)\s*:")
 
 
 def identity(raw):
@@ -47,7 +47,17 @@ def fingerprint(info):
                                       ensure_ascii=False).encode()).hexdigest()
 
 
-def commented(items):
+def controversial(text):
+    return bool(re.search(
+        r"(?i)\b(?:questão|item|banca)\b.{0,45}\banulad[ao]\b|anulação (?:d[ao] )?(?:questão|item)|"
+        r"(?:cabe|caberia|interpor|entrou com|após|passível de) recursos?\b|"
+        r"discord(?:o|amos).{0,40}(?:banca|gabarito)|divergência.{0,30}(?:gabarito|banca)|"
+        r"questão (?:polêmica|controversa)|gabarito.{0,30}(?:alterad[ao]|equivocad[ao])|"
+        r"gabarito (?:oficial )?(?:(?:está|estava|é|foi considerado) )?(?:incorreto|errado)\b|"
+        r"erro da banca|banca (?:errou|anulou|alterou)", text))
+
+
+def commented(items, notes=None):
     evidence = defaultdict(set)
     block = []
     for item in [*items, (0,0,0,"LISTA DE QUESTÕES - FIM")]:
@@ -58,14 +68,17 @@ def commented(items):
                 chunks = COMMENT.split(raw, maxsplit=1)
                 key = fingerprint(identity(chunks[0]))
                 if key and len(chunks)==2:
+                    if notes is not None:
+                        comment = chunks[1].strip()
+                        if comment:
+                            notes[key].append(dict(text=comment, page=block[0][0]+1,
+                                flagged=controversial(comment)))
                     marks = re.findall(r"(?i)\bquestão\s+(incorreta|correta)\b", chunks[1])
                     for mark in marks:
                         evidence[key].add(("C" if mark.lower()=="correta" else "E", True))
-                    for letter in re.findall(r"(?i)gabarito\s*:?\s*letra\s+([a-e])\b",chunks[1]):
+                    for letter in re.findall(r"(?i)gabarito\s*:?\s*(?:letra|alternativa)\s+([a-e])\b",chunks[1]):
                         evidence[key].add((letter.upper(),False))
-            if HEADER.match(text):
-                break
-            block = [item]
+            block = [] if HEADER.match(text) else [item]
         elif block:
             block.append(item)
     return evidence
@@ -186,7 +199,8 @@ def preview(path, out):
                 item = (*prev[:3], prev[-1] + " " + item[-1])
             items.append(item)
         items, ocr_pages = scanned(doc,items)
-        evidence = commented(items)
+        notes = defaultdict(list)
+        evidence = commented(items, notes)
         blocks = list(sections(items)) or list(inferred(items))
         for sec, section in enumerate(blocks,1):
             starts,pos = split(section)
@@ -256,7 +270,7 @@ def preview(path, out):
                 rows.append(dict(section=sec,topic=topic,number=num,page=p0+1,
                                  position=index+1, board=info[0] if info else None,
                                  organization=info[1] if info else None, fingerprint=signature,
-                                 match_method=method,
+                                 match_method=method, comments=notes.get(signature, []),
                                  year=info[2] if info else (int(year[0]) if year else None),statement=parts[0].strip(),
                                  options=opts,answer=answer,review=True,
                                  reasons=problems,images=images))
@@ -305,4 +319,5 @@ if __name__ == "__main__":
     parser.add_argument("--out",type=Path,required=True)
     args = parser.parse_args()
     run(args.files,args.out)
+
 
