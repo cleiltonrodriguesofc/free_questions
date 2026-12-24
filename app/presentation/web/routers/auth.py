@@ -10,7 +10,7 @@ from sqlalchemy.exc import IntegrityError
 from app.core.infrastructure.database.session import get_db
 from app.core.infrastructure.database.repositories.question_repo import SqliteUserRepository
 from app.core.infrastructure.auth import (
-    hash_password, verify_password, PRODUCTION, permitted,
+    hash_password, verify_password, PRODUCTION,
     create_session_cookie, SESSION_COOKIE, get_optional_user_id
 )
 
@@ -41,7 +41,7 @@ def login_submit(
     if not user and "@" in identifier:
         matches = db.query(UserModel).filter(func.lower(UserModel.username) == identifier.lower()).limit(2).all()
         user = matches[0] if len(matches) == 1 else None
-    if not permitted(user) or not verify_password(password, user.hashed_password):
+    if not user or not verify_password(password, user.hashed_password):
         return templates.TemplateResponse(
             "login.html",
             {"request": request, "error": "Usuário ou senha incorretos."},
