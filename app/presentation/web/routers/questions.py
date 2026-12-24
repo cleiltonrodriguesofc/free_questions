@@ -1,7 +1,7 @@
 from typing import Optional
 from urllib.parse import urlencode
 from fastapi import APIRouter, Depends, Request, Query, HTTPException
-from fastapi.responses import HTMLResponse, JSONResponse
+from fastapi.responses import HTMLResponse, JSONResponse, Response
 from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel
 
@@ -10,11 +10,29 @@ from app.core.infrastructure.database.session import get_db
 from sqlalchemy.orm import Session
 from app.core.application.use_cases.get_questions import GetQuestionsUseCase
 from app.core.infrastructure.database.repositories.question_repo import SqliteQuestionRepository
-from app.core.infrastructure.database.models import QuestionModel, StudyAnswerModel
+from app.core.infrastructure.database.models import QuestionModel, StudyAnswerModel, QuestionCrop
 from app.core.infrastructure.database.review import schedule_review
 
 router = APIRouter(prefix="/questions", tags=["questions"])
 templates = Jinja2Templates(directory="app/presentation/web/templates")
+
+
+def crop_positions(db, ids):
+    result = {}
+    for qid, pos in (db.query(QuestionCrop.question_id, QuestionCrop.position)
+                     .filter(QuestionCrop.question_id.in_(ids)).order_by(QuestionCrop.position)):
+        result.setdefault(qid, []).append(pos)
+    return result
+
+
+@router.get("/{question_id}/recorte/{position}")
+def crop(request: Request, question_id: int, position: int, db: Session = Depends(get_db)):
+    get_current_user_id(request, db)
+    image = db.get(QuestionCrop, (question_id, position))
+    if image is None:
+        raise HTTPException(status_code=404, detail="Recorte indisponível")
+    return Response(image.content, media_type="image/png",
+                    headers={"Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff"})
 
 
 @router.get("/", response_class=HTMLResponse)
@@ -35,6 +53,7 @@ def list_questions(
     return templates.TemplateResponse("questions.html", {
         "request": request,
         "questions": result["items"],
+        "crops": crop_positions(db, [q.id for q in result["items"]]),
         "total": result["total"],
         "page": result["page"],
         "total_pages": result["total_pages"],
@@ -78,6 +97,7 @@ def question_detail(
     return templates.TemplateResponse("question_detail.html", {
         "request": request,
         "question": question,
+        "crops": crop_positions(db, [question_id]),
         "prev_id": prev_id,
         "next_id": next_id,
         "subject_id": subject_id,
@@ -130,4 +150,5 @@ def check_question_answer(
         "correct_label": correct_opt.label if correct_opt else None,
         "explanation": question.explanation
     })
+
 
