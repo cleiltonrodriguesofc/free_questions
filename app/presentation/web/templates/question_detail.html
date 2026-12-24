@@ -42,6 +42,9 @@
     <!-- Enunciado -->
     {{ show_question(question.id, question.statement, crops) }}
 
+    {% if not question.options|selectattr("is_correct")|list %}
+    <div class="answer-explanation">Sem pontuação · {{ question.explanation }}</div>
+    {% else %}
     <!-- Opções -->
     <div class="options-list" id="options-list">
       {% set is_ce = question.options|length == 2 and question.options[0].label == 'C' and question.options[1].label == 'E' %}
@@ -94,6 +97,7 @@
       </div>
     </div>
 
+    {% endif %}
   </div>
 
 </div>
