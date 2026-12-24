@@ -10,7 +10,7 @@ import pymupdf as fitz
 
 HEADER = re.compile(r"^LISTA DE QUESTÕES\s*[-–—]", re.I)
 START = re.compile(r"^(\d{1,3})\.\s*(?=\(|CEBRASPE\b|CESPE\b|$)")
-KEY = re.compile(r"\b(\d{1,3})\.?\s+(?:LETRA\s+([A-E])|((?:IN)?CORRET[AO]|ERRAD[AO]|CERT[AO]))\b", re.I)
+KEY = re.compile(r"\b(\d{1,3})(?:\.\s*|\s+)(?:(?:LETRA\s+)?([A-E])|((?:IN)?CORRET[AO]|ERRAD[AO]|CERT[AO]))\b", re.I)
 
 
 NUMBER = re.compile(r"^(\d{1,3})\.\s*")
@@ -118,6 +118,63 @@ def keys(items):
     return result
 
 
+def inferred(items):
+    """Reconhece uma lista sem título só com sequência completa e grade isolada."""
+    grid = re.compile(r"^(\d{1,3})\.\s*([A-E])$")
+    for i, item in enumerate(items):
+        if not grid.fullmatch(item[-1]):
+            continue
+        end = i
+        while end < len(items) and grid.fullmatch(items[end][-1]):
+            end += 1
+        count = end-i
+        if count < 5 or {int(grid.fullmatch(x[-1])[1]) for x in items[i:end]} != set(range(1,count+1)):
+            continue
+        candidates = [j for j in range(i) if NUMBER.match(items[j][-1]) and identity(items[j][-1])]
+        starts = candidates[-count:]
+        if [int(NUMBER.match(items[j][-1])[1]) for j in starts] != list(range(1,count+1)):
+            continue
+        first = items[starts[0]]
+        yield [(*first[:3],"Lista identificada pela grade")] + items[starts[0]:i] + [
+            (*item[:3],"GABARITO")] + items[i:end]
+        return
+
+
+def scanned(doc, items):
+    """OCR local opcional nas páginas sem corpo de texto, sempre em revisão."""
+    import shutil
+    import subprocess
+    import csv
+    if not any(HEADER.match(t[-1]) for t in items) or len(items)>len(doc)*5:
+        return items, set()
+    if not shutil.which("tesseract"):
+        return items,set()
+    langs = subprocess.check_output(["tesseract","--list-langs"],text=True).splitlines()
+    lang = "por" if "por" in langs else "eng"
+    first = next(t[0] for t in items if HEADER.match(t[-1]))
+    pages = set()
+    for p in range(first,len(doc)):
+        if sum(len(t[-1]) for t in items if t[0]==p)>130:
+            continue
+        page=doc[p]
+        png=page.get_pixmap(matrix=fitz.Matrix(2,2),annots=False).tobytes("png")
+        tsv=subprocess.run(["tesseract","stdin","stdout","-l",lang,"--psm","6","tsv"],
+                           input=png,capture_output=True,check=True,timeout=60).stdout.decode()
+        rows=defaultdict(list)
+        for word in csv.DictReader(tsv.splitlines(),delimiter="\t",quoting=csv.QUOTE_NONE):
+            if word["level"]=="5" and word["text"]:
+                rows[word["block_num"],word["par_num"],word["line_num"]].append(word)
+        markers=[t for t in items if t[0]==p and (HEADER.match(t[-1]) or t[-1]=="GABARITO")]
+        boundary=max([50]+[t[1]+17 for t in markers])
+        for words in rows.values():
+            y=min(int(w["top"]) for w in words)/2
+            text=" ".join(w["text"] for w in words)
+            if boundary<y<page.rect.height-55 and text!="GABARITO":
+                items.append((p,y,int(words[0]["left"])/2,text))
+                pages.add(p)
+    return sorted(items),pages
+
+
 def preview(path, out):
     out.mkdir(parents=True, exist_ok=True)
     rows = []
@@ -128,8 +185,10 @@ def preview(path, out):
                 prev = items.pop()
                 item = (*prev[:3], prev[-1] + " " + item[-1])
             items.append(item)
+        items, ocr_pages = scanned(doc,items)
         evidence = commented(items)
-        for sec, section in enumerate(sections(items),1):
+        blocks = list(sections(items)) or list(inferred(items))
+        for sec, section in enumerate(blocks,1):
             starts,pos = split(section)
             if not starts:
                 continue
@@ -147,6 +206,8 @@ def preview(path, out):
                 body = NUMBER.sub("", raw, count=1).strip()
                 year = YEAR.search(body.split(")")[0][:125])
                 problems = []
+                if ocr_pages:
+                    problems.append("Conferir OCR e gabarito no PDF")
                 answer = binary = None
                 method = "pendente"
                 candidate = answers.get(index+1, [])
@@ -165,6 +226,9 @@ def preview(path, out):
                     problems.append("Conferir sequência da seção")
                 parts = re.split(r"(?mi)^[ \t]*\(?([a-e])\)[ \t]*",body)
                 labels = "".join(parts[1::2]).upper()
+                if not labels and answer in ("C","E") and topic=="Lista identificada pela grade":
+                    binary=True
+                    problems.append("Confirmar julgamento C/E sem alternativas")
                 if labels:
                     opts = [s.strip() for s in parts[2::2]]
                     if (answer and binary) or labels not in ("ABCD","ABCDE") or (answer or "?") not in labels or not all(opts):
@@ -208,7 +272,7 @@ def run(files, out):
     html = ['<!doctype html><meta charset="utf-8"><title>Revisão V3</title>',
             '<style>body{max-width:900px;margin:auto;font:17px system-ui;color:#142d40}img{width:100%}article{border-top:2px solid #198477;padding:1em}strong{color:#9b4017}pre{white-space:pre-wrap}</style><h1>Revisão de apostilas</h1>']
     for digest,paths in groups.items():
-        folder = out / ("headers-v2-" + digest)
+        folder = out / ("headers-v3-" + digest)
         folder.mkdir(exist_ok=True)
         data = folder / "preview.json"
         if data.exists():
@@ -241,3 +305,4 @@ if __name__ == "__main__":
     parser.add_argument("--out",type=Path,required=True)
     args = parser.parse_args()
     run(args.files,args.out)
+
