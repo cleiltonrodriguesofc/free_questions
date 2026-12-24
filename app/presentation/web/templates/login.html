@@ -32,8 +32,9 @@
     </form>
 
     <div class="auth-footer">
-      Não tem conta? <a href="/register">Criar conta gratuita</a>
+{% if registration_open %}      Não tem conta? <a href="/register">Criar conta gratuita</a>{% endif %}
     </div>
   </div>
 </div>
 {% endblock %}
+
