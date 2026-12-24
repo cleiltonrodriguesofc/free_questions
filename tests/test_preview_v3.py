@@ -23,3 +23,39 @@ class PreviewTest(unittest.TestCase):
                 run([a,b],p/"out")
                 run([a],p/"out")
             parse.assert_called_once()
+
+    def test_identity(self):
+        from extract_v3 import identity, fingerprint
+        for raw, expected in [
+            ("1. CEBRASPE / DPE-DF / 2022", ("CEBRASPE","DPE-DF",2022)),
+            ("1. (CEBRASPE / PC-GO / 2016)", ("CEBRASPE","PC-GO",2016)),
+            ("(CESPE / BANRISUL – 2022)", ("CESPE","BANRISUL",2022)),
+            ("(FGV – BANCO DO BRASIL – 2023)", ("FGV","BANCO DO BRASIL",2023)),
+            ("(CESPE – 2009 – INMETRO – Analista de Sistema)", ("CESPE","INMETRO",2009)),
+        ]:
+            self.assertEqual(identity(raw)[:3], expected)
+        q = "(FGV / BB / 2023) Qual o resultado desta operação?"
+        self.assertEqual(fingerprint(identity("1. "+q)), fingerprint(identity("35. "+q)))
+        self.assertNotEqual(fingerprint(identity(q)), fingerprint(identity(q+" Outra operação.")))
+
+    def test_repeated_number_needs_confirmation(self):
+        from extract_v3 import preview, fitz
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for confirmed in (False,True):
+                path = root / f"{confirmed}.pdf"
+                with fitz.open() as doc:
+                    page = doc.new_page()
+                    first = "1. (FGV / BB / 2023) Primeira afirmação para o teste."
+                    other = "1. (FGV / BB / 2023) Segunda afirmação para o teste."
+                    text = [first, "Comentários:", "Questão incorreta."]
+                    if confirmed:
+                        text += [other,"Comentários:","Questão correta."]
+                    text += ["LISTA DE QUESTÕES - TESTE",first,other,"GABARITO","1. INCORRETA 2. CORRETA"]
+                    for i,line in enumerate(text):
+                        page.insert_text((60,90+i*24),line)
+                    doc.save(path)
+                result = preview(path,root)
+                self.assertEqual([q["answer"] for q in result],["E","C" if confirmed else None])
+                self.assertEqual(result[1]["position"],2)
+                self.assertEqual(result[1]["number"],1)
