@@ -36,3 +36,8 @@ class BatchTest(unittest.TestCase):
         self.assertFalse(clean)
         self.assertEqual(len(alerts),2)
         self.assertTrue(all(q["review"] for q in alerts))
+        self.assertIn("Gabaritos divergentes",alerts[0]["reasons"])
+        clean,alerts=classify([("a",[item(s)]),("b",[item(s,None)])])
+        self.assertFalse(clean)
+        self.assertIn("Gabarito ausente em parte das fontes",alerts[0]["reasons"])
+        self.assertNotIn("Gabaritos divergentes",alerts[0]["reasons"])
