@@ -84,7 +84,14 @@
                 </div>
             </div>
             
-            <div class="question-statement" style="font-size: 0.95rem; line-height: 1.6; color: var(--text-primary); margin-bottom: 1.5rem; white-space: pre-wrap;">{{ q.statement }}</div>
+            {% if crops and crops.get(q.id) %}
+    <details class="fq-crop"><summary>Ver questão original</summary>
+      {% for pos in crops[q.id] %}
+      <img loading="lazy" alt="Questão original, parte {{ loop.index }}" src="/questions/{{ q.id }}/recorte/{{ pos }}">
+      {% endfor %}
+    </details>
+    {% endif %}
+    <div class="question-statement" style="font-size: 0.95rem; line-height: 1.6; color: var(--text-primary); margin-bottom: 1.5rem; white-space: pre-wrap;">{{ q.statement }}</div>
             
             <div class="options-list" id="opts-{{ q.id }}">
               {% set is_ce = q.options|length == 2 and q.options[0].label == 'C' and q.options[1].label == 'E' %}
@@ -167,3 +174,4 @@
 <script src="/static/js/quiz_feed.js"></script>
 
 {% endblock %}
+
