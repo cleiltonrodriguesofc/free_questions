@@ -2,6 +2,20 @@
 
 Plataforma de estudo para concursos: banco filtrável, treino com correção imediata, simulados, revisão espaçada e painel de desempenho.
 
+## Modo concurso
+
+Em Questões, escolha Desenvolvimento ou Infraestrutura e Segurança. A referência é o [edital BNB 2022, seção 14.2](https://cdn.cebraspe.org.br/concursos/BANCO_DO_NORDESTE_22/arquivos/ED_1_2022_BNB_ABERTURA.PDF#page=27). A triagem por matéria e tópico é aproximada. As regras estão em `app/core/application/use_cases/contest.py`.
+
+- Escolaridade usa o cabeçalho e a identificação do BNB 2022. Questões sem evidência ficam em “Sem identificação”.
+- Dificuldade considera a primeira resposta de cada conta. Com cinco ou mais contas, os cortes de acerto são 50% para média e 80% para fácil. Abaixo de 50% a questão é difícil. Os filtros são independentes.
+- A seleção se aplica ao banco de questões. O simulado geral continua abrangendo o acervo inteiro.
+
+## Contas
+
+O cadastro em `/register` é aberto e não envia confirmação de e-mail. Qualquer conta pode consultar os recortes e as questões. Use apenas materiais que possam ser compartilhados com esse público. O e-mail ocupa o identificador existente de até 80 caracteres e o nome é salvo em `study_profiles`. Usuários antigos continuam com o mesmo identificador.
+
+No Render, configure `JWT_SECRET` aleatório com pelo menos 32 caracteres antes de publicar. A aplicação lê `DATABASE_URL`. A variável `PROD_DATABASE_URL` é uma opção do utilitário de migração.
+
 ## Rodar localmente
 
 1. Crie um ambiente virtual com Python 3.12 e rode `pip install -r requirements.txt`.
@@ -97,3 +111,4 @@ python import_bank_it.py ../bnb-aulas.json --apply
 
 Repita para cada lote conferido. Para um banco novo, inicialize a aplicação
 antes da simulação. Não publique material privado sem autorização.
+
