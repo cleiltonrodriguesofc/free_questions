@@ -110,8 +110,11 @@ def classify(batches):
     for key,items in groups.items():
         first = items[0]
         reasons = {reason for q in items for reason in q["reasons"]}
-        if len({q["answer"] for q in items})>1:
+        answers = {q["answer"] for q in items if q["answer"]}
+        if len(answers) > 1:
             reasons.add("Gabaritos divergentes")
+        elif answers and any(not q["answer"] for q in items):
+            reasons.add("Gabarito ausente em parte das fontes")
         if key in suspect:
             reasons.add("Enunciados próximos ou alternativas diferentes")
         if len(items)>1 and re.search(r"figura|diagrama|imagem|tabela|gráfico|a seguir",first["statement"],re.I):
