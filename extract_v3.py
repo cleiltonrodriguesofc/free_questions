@@ -187,7 +187,7 @@ def preview(path, out):
                     if not page.get_text(clip=clip).strip() and not any(clip.intersects(fitz.Rect(img["bbox"])) for img in page.get_image_info()):
                         continue
                     filename = f"{sec}-{index+1}-{page_num+1}.png"
-                    page.get_pixmap(matrix=fitz.Matrix(1.6,1.6),clip=clip).save(out/filename)
+                    page.get_pixmap(matrix=fitz.Matrix(1.6,1.6),clip=clip,annots=False).save(out/filename)
                     images.append(filename)
                 rows.append(dict(section=sec,topic=topic,number=num,page=p0+1,
                                  position=index+1, board=info[0] if info else None,
@@ -208,7 +208,7 @@ def run(files, out):
     html = ['<!doctype html><meta charset="utf-8"><title>Revisão V3</title>',
             '<style>body{max-width:900px;margin:auto;font:17px system-ui;color:#142d40}img{width:100%}article{border-top:2px solid #198477;padding:1em}strong{color:#9b4017}pre{white-space:pre-wrap}</style><h1>Revisão de apostilas</h1>']
     for digest,paths in groups.items():
-        folder = out / ("headers-v1-" + digest)
+        folder = out / ("headers-v2-" + digest)
         folder.mkdir(exist_ok=True)
         data = folder / "preview.json"
         if data.exists():
