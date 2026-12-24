@@ -18,3 +18,5 @@ python -m uvicorn main:app --reload
 Crie uma conta de teste local. Confira uma questão com recorte, registre uma resposta e confira o painel. O histórico começa vazio. O treino inclui só os registros elegíveis do índice do lote, sem copiar usuários, respostas ou o SQLite antigo. Alertas e itens rejeitados permanecem nos arquivos locais. Uma questão compartilhada recebe a matéria da primeira fonte e conserva as referências e os concursos em fq_imports. Os recortes da primeira ocorrência ficam em fq_crops e são acessíveis a usuários autenticados. Mantenha a instância privada durante os testes. Não há sincronização incremental nem atualização automática do Render.
 
 Para experimentar a reextração, use outro diretório de saída. O OCR opcional usa o executável tesseract com por ou eng. Todo item proveniente de OCR fica para revisão. O processamento de imagens é mais lento.
+
+Se DATABASE_URL aponta para SQLite, acrescente `--db-var PROD_DATABASE_URL` à simulação e à carga somente após confirmar o destino. A opção vale apenas para a migração. O servidor continua usando DATABASE_URL.
