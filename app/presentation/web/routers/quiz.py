@@ -208,3 +208,24 @@ def submit_quiz(
         db.rollback()
         return _quiz_notice(request, str(exc))
     return RedirectResponse(f"/result/{attempt_id}", status_code=303)
+
+
+
+@router.post("/feedback/{attempt_id}/{qid}")
+def feedback(request: Request, attempt_id: int, qid: int, selected: str, db: Session = Depends(get_db)):
+    from app.core.infrastructure.database.models import (
+        QuizAttemptModel, QuizAttemptQuestionModel, QuestionModel,
+    )
+    uid = get_current_user_id(request, db)
+    attempt = db.get(QuizAttemptModel, attempt_id)
+    if (not attempt or attempt.user_id != uid or attempt.finished_at
+            or attempt.mode not in {"custom", "subject", "review"}
+            or not db.get(QuizAttemptQuestionModel, (attempt_id, qid))):
+        raise HTTPException(404)
+    question = db.get(QuestionModel, qid)
+    if not question or selected not in {o.label for o in question.options}:
+        raise HTTPException(422)
+    keys = [o.label for o in question.options if o.is_correct]
+    if len(keys) != 1:
+        raise HTTPException(409)
+    return {"correct_label": keys[0], "explanation": question.explanation}
