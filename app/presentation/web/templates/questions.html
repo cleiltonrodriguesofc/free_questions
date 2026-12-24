@@ -11,18 +11,32 @@
     </div>
 </div>
 
-<nav aria-label="Treino de TI bancária" style="display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;margin-bottom:1rem">
-    <strong>TI bancária</strong>
-    {% for subject in subjects if subject.slug in ['ti-bancaria-bnb','ti-bancaria-basa','ti-bancaria-bb','ti-bancaria-caixa'] %}
-    <a class="btn btn-ghost" href="/questions/?subject_id={{ subject.id }}"
-       {% if current_subject_id == subject.id %}aria-current="page"{% endif %}>{{ subject.name.split('·')[-1].strip() }}</a>
-    {% else %}
-    <span>Aguardando importação de questões.</span>
+<section class="study-panel" style="margin-bottom:1rem">
+  <p class="study-kicker">MODO CONCURSO · BNB</p>
+  <h2>Analista de Sistemas</h2>
+  <p>Escolha um perfil para treinar as matérias do <a href="https://cdn.cebraspe.org.br/concursos/BANCO_DO_NORDESTE_22/arquivos/ED_1_2022_BNB_ABERTURA.PDF#page=27">edital de 2022</a>. A seleção por matéria e tópico é aproximada e inclui outras bancas.</p>
+  <nav class="study-actions" aria-label="Perfis do BNB">
+    {% for code, title in profiles.items() %}
+    <a class="btn {{ 'btn-primary' if filters.contest == code else 'btn-ghost' }}" style="white-space:normal" href="?contest={{ code }}&education={{ filters.get('education','') }}&difficulty={{ filters.get('difficulty','') }}">{{ title }}</a>
     {% endfor %}
-    <a href="/questions/">Todas as disciplinas</a>
-</nav>
+    <a href="/questions/">Limpar filtros</a>
+  </nav>
+  <details style="margin-top:1rem"><summary>Como o nível é calculado?</summary>
+  <p>A escolaridade vem de indicações no cabeçalho ou da identificação da prova BNB 2022. A dificuldade usa a primeira resposta de pelo menos cinco contas por questão. Difícil indica menos de 50% de acertos, média de 50% a menos de 80% e fácil a partir de 80%. São estimativas da plataforma, sem equivalência oficial com a prova.</p></details>
+</section>
 <div class="card" style="margin-bottom: 2rem;">
     <form onsubmit="if (!this.elements.subject_id.value) this.elements.subject_id.disabled=true" method="GET" action="/questions/" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 1rem; align-items: end;">
+        {% if filters.contest %}<input type="hidden" name="contest" value="{{ filters.contest }}">{% endif %}
+        {% for field, label, choices in [
+          ('education','Escolaridade de origem',[('higher','Superior ou acima'),('lower','Médio ou fundamental'),('unknown','Sem identificação')]),
+          ('difficulty','Dificuldade estimada',[('medium','Média ou difícil'),('hard','Somente difícil'),('easy','Somente fácil'),('unknown','Sem amostra suficiente')])] %}
+          <label class="form-label">{{ label }}
+            <select class="form-input" name="{{ field }}">
+              <option value="">Todas</option>
+              {% for value, text in choices %}<option value="{{ value }}" {% if filters.get(field) == value %}selected{% endif %}>{{ text }}</option>{% endfor %}
+            </select>
+          </label>
+        {% endfor %}
         <div class="form-group" style="margin-bottom: 0;">
             <label for="subject_id" class="form-label">Disciplina</label>
             <select class="form-input" id="subject_id" name="subject_id" onchange="loadTopics(this.value)">
@@ -72,6 +86,7 @@
 </div>
 
 <div style="display: flex; flex-direction: column; gap: 1.25rem;">
+    {% if not questions and filters %}<p>Sem questões para essa combinação. Tenta incluir as de escolaridade desconhecida ou sem amostra suficiente.</p>{% endif %}
     {% if questions %}
         {% for q in questions %}
         <div class="card subject-card" style="display: block; padding: 1.5rem;" id="qcard-{{ q.id }}">
@@ -136,7 +151,7 @@
 {% if total_pages > 1 %}
 <div style="display: flex; justify-content: center; align-items: center; gap: 1rem; margin-top: 2.5rem;">
     {% if page > 1 %}
-    <a href="?page={{ page - 1 }}{% if current_subject_id %}&subject_id={{ current_subject_id }}{% endif %}{% if current_topic %}&topic={{ current_topic|urlencode }}{% endif %}{% if current_source %}&source={{ current_source|urlencode }}{% endif %}" class="btn btn-ghost">
+    <a href="?{% if suffix %}{{ suffix }}&{% endif %}page={{ page - 1 }}{% if current_subject_id %}&subject_id={{ current_subject_id }}{% endif %}{% if current_topic %}&topic={{ current_topic|urlencode }}{% endif %}{% if current_source %}&source={{ current_source|urlencode }}{% endif %}" class="btn btn-ghost">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-right: 0.25rem;"><path d="m15 18-6-6 6-6"></path></svg>
         Anterior
     </a>
@@ -152,7 +167,7 @@
     </span>
     
     {% if page < total_pages %}
-    <a href="?page={{ page + 1 }}{% if current_subject_id %}&subject_id={{ current_subject_id }}{% endif %}{% if current_topic %}&topic={{ current_topic|urlencode }}{% endif %}{% if current_source %}&source={{ current_source|urlencode }}{% endif %}" class="btn btn-ghost">
+    <a href="?{% if suffix %}{{ suffix }}&{% endif %}page={{ page + 1 }}{% if current_subject_id %}&subject_id={{ current_subject_id }}{% endif %}{% if current_topic %}&topic={{ current_topic|urlencode }}{% endif %}{% if current_source %}&source={{ current_source|urlencode }}{% endif %}" class="btn btn-ghost">
         Próxima
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-left: 0.25rem;"><path d="m9 18 6-6-6-6"></path></svg>
     </a>
@@ -165,7 +180,8 @@
 </div>
 {% endif %}
 
-<script src="/static/js/quiz_feed.js"></script>
+<script src="/static/js/quiz_feed.js?v=3"></script>
 
 {% endblock %}
+
 
