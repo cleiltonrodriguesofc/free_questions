@@ -1,3 +1,4 @@
+from app.core.infrastructure.database.grading import active
 from typing import Optional
 
 from sqlalchemy.orm import Session, selectinload
@@ -19,7 +20,7 @@ class GetQuestionsUseCase:
             query = query.filter(QuestionModel.topic == topic)
         if source:
             query = query.filter(QuestionModel.source == source)
-        return query
+        return active(query)
 
     def execute(
         self,
