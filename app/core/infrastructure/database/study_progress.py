@@ -22,14 +22,20 @@ def get_progress(db, user_id):
         .join(Attempt, Attempt.id == QuizAnswer.attempt_id)
         .where(Attempt.user_id == user_id, Attempt.finished_at.is_not(None)),
     ).subquery()
-    rows = db.execute(select(answers.c.correct, answers.c.answered_at, SubjectModel.id,
+    rows = db.execute(select(answers.c.qid, answers.c.correct, answers.c.answered_at, SubjectModel.id,
                              SubjectModel.name, QuestionModel.topic)
                       .join(QuestionModel, QuestionModel.id == answers.c.qid)
-                      .join(SubjectModel, SubjectModel.id == QuestionModel.subject_id))
+                      .join(SubjectModel, SubjectModel.id == QuestionModel.subject_id).order_by(answers.c.answered_at))
     today = datetime.now(STUDY_TZ).date()
     by_day, by_subject, by_topic = Counter(), defaultdict(Counter), defaultdict(Counter)
     total = correct_total = 0
-    for correct, stamp, sid, subject, topic in rows:
+    covered = defaultdict(set)
+    mistakes = {}
+    for qid, correct, stamp, sid, subject, topic in rows:
+        covered[sid].add(qid)
+        mistakes.pop(qid, None)
+        if not correct:
+            mistakes[qid] = (subject, topic)
         day = stamp.replace(tzinfo=timezone.utc).astimezone(STUDY_TZ).date()
         by_day[day] += 1
         total += 1
@@ -63,9 +69,27 @@ def get_progress(db, user_id):
     due = (db.query(SpacedReviewModel.question_id)
            .filter(SpacedReviewModel.user_id == user_id, SpacedReviewModel.next_review_date <= datetime.utcnow())
            .distinct().count())
+    streak = 0
+    cursor = today if by_day[today] else today - timedelta(days=1)
+    while by_day[cursor]:
+        streak += 1
+        cursor -= timedelta(days=1)
+    import calendar
+    month = calendar.Calendar().monthdayscalendar(today.year, today.month)
+    upcoming = Counter()
+    for stamp, in db.query(SpacedReviewModel.next_review_date).filter(
+            SpacedReviewModel.user_id == user_id, SpacedReviewModel.next_review_date > datetime.utcnow()):
+        upcoming[stamp.replace(tzinfo=timezone.utc).astimezone(STUDY_TZ).date()] += 1
     return {
+        "streak": streak, "days": days, "month": today.strftime("%m/%Y"),
+        "calendar": [(n, by_day[today.replace(day=n)] if n else 0) for week_days in month for n in week_days],
+        "upcoming": [(d.strftime("%d/%m"), upcoming[d]) for d in sorted(upcoming)[:5]],
+        "mistakes": list(reversed(mistakes.items())),
+        "coverage": {sid: len(ids) for sid, ids in covered.items()},
+        "scores": {sid: (t["correct"], t["total"]) for (sid, _), t in by_subject.items()},
         "total": total, "correct": correct_total, "pct": pct(correct_total, total),
         "today": by_day[today], "target": target, "remaining": max(0, target - by_day[today]),
         "week": week, "week_total": sum(day["count"] for day in week), "due": due, "subjects": subjects,
         "topics": topics, "focus": next((s for s in subjects if s["total"] >= 3), None),
     }
+
