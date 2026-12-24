@@ -3,10 +3,23 @@ Autenticação simples com sessão assinada via itsdangerous.
 """
 import os
 import bcrypt
+import secrets
 from itsdangerous import URLSafeTimedSerializer, BadSignature, SignatureExpired
 from fastapi import Request, HTTPException, status
 
-SECRET_KEY: str = os.getenv("JWT_SECRET", "bacen-study-secret-INSECURE-dev-only")
+PRODUCTION = os.getenv("RENDER") == "true" or os.getenv("ENV") == "production"
+SECRET_KEY = os.getenv("JWT_SECRET", "").strip()
+if PRODUCTION and (len(SECRET_KEY) < 32 or "INSECURE-dev-only" in SECRET_KEY):
+    raise RuntimeError("Configure JWT_SECRET com pelo menos 32 caracteres aleatórios.")
+if not SECRET_KEY or "INSECURE-dev-only" in SECRET_KEY:
+    SECRET_KEY = secrets.token_urlsafe(48)
+OWNER = os.getenv("FQ_OWNER", "").strip()
+
+
+def permitted(user):
+    return bool(user and (not OWNER or user.username == OWNER))
+
+
 SESSION_COOKIE = "study_session"
 SESSION_MAX_AGE = 60 * 60 * 24 * 7  # 7 dias
 
@@ -51,7 +64,7 @@ def get_current_user_id(request: Request, db: Session = None) -> int:
     
     if db:
         user = db.query(UserModel).filter_by(id=user_id).first()
-        if not user:
+        if not permitted(user):
             response = HTTPException(status_code=status.HTTP_307_TEMPORARY_REDIRECT, headers={"Location": "/login"})
             # To clear the cookie in a redirect exception, it's tricky.
             # But we can just return a regular RedirectResponse if we catch it.
@@ -72,7 +85,7 @@ def get_optional_user_id(request: Request, db: Session = None) -> int | None:
         
     if db:
         user = db.query(UserModel).filter_by(id=user_id).first()
-        if not user:
+        if not permitted(user):
             # We can't raise a redirect here since it's optional, 
             # but we can return None. The router will then redirect to /login.
             # However, the cookie is still there. To clear it, we could return a specific response, 
@@ -81,3 +94,4 @@ def get_optional_user_id(request: Request, db: Session = None) -> int | None:
             return None
             
     return user_id
+
