@@ -4,7 +4,7 @@
 <section class="study-hero" aria-labelledby="study-title">
   <div>
     <p class="study-kicker">MEU PAINEL</p>
-    <h1 id="study-title">Olá, {{ user.username }}.</h1>
+    <h1 id="study-title">Olá{% if first_name %}, {{ first_name }}{% endif %}!</h1>
     <p>{% if progress.remaining %}Faltam {{ progress.remaining }} para completar a meta de hoje.{% else %}Meta diária alcançada. Confere teu desempenho abaixo.{% endif %}</p>
     <div class="study-actions">
       <a class="btn study-white" href="/questions/">Começar a estudar <span aria-hidden="true">→</span></a>
@@ -77,13 +77,41 @@
   </section>
 </div>
 
+<section class="study-two study-section">
+  <div class="study-panel">
+    <p class="study-kicker">ATIVIDADE · {{ progress.month }}</p>
+    <h2>{{ progress.streak }} dia{% if progress.streak != 1 %}s{% endif %} em sequência</h2>
+    <div class="fq-calendar">
+      {% for day in progress.days %}<b>{{ day }}</b>{% endfor %}
+      {% for n, count in progress.calendar %}
+        <span {% if count %}class="active"{% endif %} title="{{ count }} respostas">{{ n or '' }}</span>
+      {% endfor %}
+    </div>
+    <small>Azul indica os dias em que respondeste questões.</small>
+  </div>
+  <div class="study-panel">
+    <p class="study-kicker">REVISÃO</p>
+    <h2>Próximas revisões</h2>
+    {% for day, count in progress.upcoming %}<p>{{ day }} · {{ count }} agendada(s)</p>
+    {% else %}<p>Sem revisões futuras.</p>{% endfor %}
+    <details id="erros">
+      <summary>Caderno de erros ({{ progress.mistakes|length }})</summary>
+      {% for qid, info in progress.mistakes %}
+        <a href="/questions/{{ qid }}">#{{ qid }} · {{ info[0] }}{% if info[1] %} · {{ info[1] }}{% endif %}</a>
+      {% else %}<p>Nenhum erro pendente.</p>{% endfor %}
+    </details>
+  </div>
+</section>
 <section class="study-section" id="materias" aria-labelledby="subjects-title">
   <div class="study-section-heading"><div><p class="study-kicker">PRÁTICA</p><h2 id="subjects-title">Estudar por matéria</h2></div><a href="/quiz/exam">Fazer simulado geral →</a></div>
   <div class="study-subjects">
     {% for s in subjects if s.question_count %}
-        <a class="study-card study-subject" href="/questions/?subject_id={{ s.id }}"><strong>{{ s.name }}</strong><span>{{ s.question_count }} questões</span><span class="study-arrow" aria-hidden="true">↗</span></a>
+        <a class="study-card study-subject" href="/questions/?subject_id={{ s.id }}"><strong>{{ s.name }}</strong><span>{{ progress.coverage.get(s.id, 0) }} de {{ s.question_count }} questões distintas</span>
+          {% set hits, total = progress.scores.get(s.id, (0, 0)) %}
+          <small>{% if total %}{{ (100 * hits / total)|round(1) }}% de acerto · {{ 'Meta atingida' if hits * 5 >= total * 4 else 'Meta de 80%' }}{% else %}Meta de 80% de acerto{% endif %}</small><span class="study-arrow" aria-hidden="true">↗</span></a>
     {% else %}<p>Nenhuma matéria com questões ainda.</p>{% endfor %}
   </div>
 </section>
 {% endblock %}
+
 
