@@ -15,6 +15,8 @@ def parse(row):
         if type(year) is not int or not 1900 <= year <= 2100 or not row["reference"].strip():
             raise ValueError("Informe ano e referência da prova")
         origin = f"Prova {year} · {row['reference'].strip()}"
+    elif row["kind"] == "apostila" and row["reference"].strip():
+        origin = "Apostila · " + row["reference"].strip()
     elif row["kind"] == "autoral" and year is None:
         origin = "Autoral"
     else:
@@ -23,7 +25,7 @@ def parse(row):
     topic = row["topic"].strip()
     statement = row["statement"].strip()
     choices = [s.strip() for s in row["options"]] if isinstance(row["options"], list) else []
-    labels = "ABCDE"[:len(choices)]
+    labels = "CE" if choices == ["Certo", "Errado"] else "ABCDE"[:len(choices)]
     if (not topic or not statement or max(len(source), len(topic)) > 120
             or not 2 <= len(choices) <= 5 or not all(choices)
             or len(set(choices)) != len(choices) or row["answer"] not in list(labels)):
@@ -35,6 +37,8 @@ def import_rows(db, rows):
     from app.core.infrastructure.database.models import SubjectModel, QuestionModel, OptionModel
     count = 0
     for i, row in enumerate(rows, 1):
+        if row.get("review") is not None and row["review"] is not False:
+            raise ValueError(f"Questão {i} aguarda revisão")
         try:
             source, topic, statement, year, choices = parse(row)
         except (KeyError, TypeError, ValueError, AttributeError) as exc:
