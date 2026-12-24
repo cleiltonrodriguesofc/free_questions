@@ -1,3 +1,4 @@
+from app.core.infrastructure.database.grading import active, resolve
 from datetime import datetime
 from typing import Optional
 from sqlalchemy.orm import Session
@@ -7,7 +8,7 @@ from app.core.infrastructure.database.review import schedule_review
 from app.core.domain.interfaces.attempt_repository import IAttemptRepository
 from app.core.domain.entities.attempt import QuizAttempt, AttemptAnswer
 from app.core.infrastructure.database.models import (
-    QuizAttemptModel, QuizAttemptQuestionModel, AttemptAnswerModel, QuestionModel, OptionModel, SubjectModel, SpacedReviewModel
+    GradingSnapshot, QuizAttemptModel, QuizAttemptQuestionModel, AttemptAnswerModel, QuestionModel, OptionModel, SubjectModel, SpacedReviewModel
 )
 
 
@@ -45,10 +46,18 @@ class SqliteAttemptRepository(IAttemptRepository):
                         .filter_by(attempt_id=attempt_id).all()]
         if not question_ids:
             raise ValueError("Este simulado foi iniciado antes da atualização. Volte ao painel e inicie outro.")
+        allowed = active(self._db.query(QuestionModel.id)).filter(QuestionModel.id.in_(question_ids)).count()
+        if allowed != len(question_ids):
+            raise ValueError("O simulado contém questão anulada ou em revisão. Inicie outro simulado.")
         return question_ids, True
 
     def save_answer(self, attempt_id: int, question_id: int, selected_label: str,
                     is_correct: bool, time_spent_s: int) -> AttemptAnswer:
+        decision = resolve(self._db.get(QuestionModel, question_id))
+        if not decision["correct_label"] or is_correct != (decision["correct_label"] == selected_label):
+            raise ValueError("Gabarito indisponível ou atualizado. Reabra o simulado.")
+        self._db.add(GradingSnapshot(attempt_id=attempt_id, question_id=question_id,
+                                     label=decision["correct_label"], details=decision["explanation"]))
         m = AttemptAnswerModel(
             attempt_id=attempt_id,
             question_id=question_id,
@@ -87,7 +96,10 @@ class SqliteAttemptRepository(IAttemptRepository):
         answers = []
         for a in m.answers:
             q = self._db.query(QuestionModel).filter_by(id=a.question_id).first()
-            correct_opt = next((o for o in q.options if o.is_correct), None) if q else None
+            snapshot = self._db.get(GradingSnapshot, (attempt_id, a.question_id))
+            details = snapshot.details if snapshot else "Resultado histórico · gabarito da época não registrado."
+            if not snapshot and q:
+                details += "\nReferência atual, sem alterar a nota original\n" + resolve(q)["explanation"]
             answers.append(AttemptAnswer(
                 id=a.id,
                 attempt_id=a.attempt_id,
@@ -96,8 +108,8 @@ class SqliteAttemptRepository(IAttemptRepository):
                 is_correct=a.is_correct,
                 time_spent_s=a.time_spent_s,
                 question_statement=q.statement if q else "",
-                correct_label=correct_opt.label if correct_opt else "",
-                explanation=q.explanation if q else "",
+                correct_label=snapshot.label if snapshot else "",
+                explanation=details,
                 topic=q.topic if q else "",
                 needs_review=not a.is_correct,
             ))
@@ -152,13 +164,12 @@ class SqliteAttemptRepository(IAttemptRepository):
 
     def get_wrong_questions(self, user_id: int, subject_id: Optional[int] = None) -> list[int]:
         """Returns question IDs that are due for spaced repetition review."""
-        query = self._db.query(SpacedReviewModel).filter(SpacedReviewModel.user_id == user_id)
+        query = active(self._db.query(SpacedReviewModel).join(QuestionModel)).filter(SpacedReviewModel.user_id == user_id)
         
         # Only fetch reviews that are due today or in the past
         query = query.filter(SpacedReviewModel.next_review_date <= datetime.utcnow())
         
         if subject_id:
-            query = query.join(QuestionModel, QuestionModel.id == SpacedReviewModel.question_id)
             query = query.filter(QuestionModel.subject_id == subject_id)
             
         rows = query.order_by(SpacedReviewModel.next_review_date.asc()).limit(100).all()
@@ -218,3 +229,4 @@ class SqliteAttemptRepository(IAttemptRepository):
             finished_at=m.finished_at,
             subject_name=subject_name,
         )
+
