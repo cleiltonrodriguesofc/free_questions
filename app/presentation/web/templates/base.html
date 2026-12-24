@@ -7,11 +7,11 @@
   <meta name="description" content="Plataforma de simulados para concursos. Treine questões reais e acompanhe seu desempenho."/>
   <link rel="preconnect" href="https://fonts.googleapis.com"/>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap"/>
-  <link rel="stylesheet" href="/static/css/style.css"/>
+  <link rel="stylesheet" href="/static/css/style.css?v=3"/>
   <link rel="stylesheet" href="/static/css/study.css?v=2"/>
-  <link rel="stylesheet" href="/static/css/workspace.css?v=1"/>
+  <link rel="stylesheet" href="/static/css/workspace.css?v=2"/>
 </head>
-{% set signed = request.cookies.get('study_session') %}
+{% set signed = request.url.path not in ['/login', '/register'] and request.cookies.get('study_session') %}
 <body {% if signed %}class="fq-shell"{% endif %}>
   {% if signed %}
   <aside class="fq-side">
@@ -48,4 +48,5 @@
 
 </body>
 </html>
+
 
