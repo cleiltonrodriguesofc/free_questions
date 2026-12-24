@@ -112,3 +112,48 @@ python import_bank_it.py ../bnb-aulas.json --apply
 Repita para cada lote conferido. Para um banco novo, inicialize a aplicação
 antes da simulação. Não publique material privado sem autorização.
 
+
+## Revisão dos gabaritos
+
+O sistema preserva a resposta importada. Na prática e no simulado, um gabarito definitivo ou retificado com fonte prevalece. Na ausência dele, vale a resposta importada com aviso de que não há confirmação oficial. A resposta técnica e o comentário do professor são informativos. Anuladas e pendentes ficam fora de novos sorteios, do banco de treino e das revisões agendadas. Se a situação mudar durante um simulado, a entrega é recusada e o usuário precisa iniciar outro.
+
+Novas entregas guardam a justificativa e a alternativa usadas na correção. As notas antigas permanecem como foram registradas. A questão de pilhas da SEED-PR é reconhecida pelo texto completo e pelas alternativas, independentemente do ID. A referência é a [questão 12](https://cdn.cebraspe.org.br/concursos/seed_pr_20_professor/arquivos/566_SEED_030_01.PDF#page=2) e seu [gabarito definitivo](https://cdn.cebraspe.org.br/concursos/seed_pr_20_professor/arquivos/GAB_DEFINITIVO_566_SEED_030_01.PDF).
+
+### Recuperar comentários sem refazer a migração
+
+Use o ambiente virtual com as dependências do projeto e PyMuPDF 1.26.6. O extrator lê os PDFs locais. Refaça o lote em uma pasta separada, com as mesmas pastas e os mesmos bancos selecionados originalmente.
+
+```bash
+python batch_v3.py "/media/cleilton/CLEILTON/ESTUDOS" --out ~/freequestions_revisao
+```
+
+O arquivo `comentarios.json` contém sugestões vinculadas por enunciado, alternativas e origem. A marcação `flagged` destaca palavras associadas a controvérsias, conflitos de texto e outras pendências. Pode haver falsos positivos e omissões. Nenhum comentário é publicado automaticamente.
+
+O utilitário de revisão usa `DATABASE_URL`. A aplicação atualizada precisa ter inicializado a base para criar as tabelas adicionais. Se o PostgreSQL estiver somente em `PROD_DATABASE_URL` no .env, use uma função limitada a esse comando.
+
+```bash
+revisar_gabaritos() {
+    DATABASE_URL="$(python -c "from dotenv import dotenv_values; print(dotenv_values('.env')['PROD_DATABASE_URL'])")" python review_keys.py "$@"
+}
+revisar_gabaritos ~/revisoes.json --comments ~/freequestions_revisao/comentarios.json
+revisar_gabaritos ~/questao190.json --ids 190
+```
+
+Cada exportação cria um arquivo novo. Confira o enunciado e as alternativas. Edite apenas `review` e `approved`. No objeto `review`, use os seguintes campos.
+
+| Campo | Uso |
+|---|---|
+| status | unverified para apostila, final para definitivo, changed para retificação, void para anulada ou pending para separar |
+| official | Letra da banca apenas para final ou changed |
+| source | Documento, caderno e número da questão. Obrigatório para final, changed e void |
+| technical e rationale | Letra técnica e justificativa |
+| teacher_comment e comment_source | Trecho conferido e autorizado para publicação, com apostila e página |
+
+Defina `approved` como `true` somente nos itens revisados. Rode primeiro sem gravar. Não edite a assinatura ou o campo `current`. A operação recusa questões alteradas desde a exportação.
+
+```bash
+revisar_gabaritos ~/revisoes.json
+revisar_gabaritos ~/revisoes.json --apply
+```
+
+Guarde os arquivos de revisão fora do Git. Não use `migrate_v3.py` para atualizar uma base existente.
