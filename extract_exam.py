@@ -45,7 +45,7 @@ def pages(path, columns):
             for col in range(columns):
                 left = page.width * col / columns
                 right = page.width * (col + 1) / columns
-                yield i, page.crop((left, 0, right, page.height)).extract_text() or ""
+                yield i, page.crop((left, 0, right, page.height)).extract_text(x_tolerance=1.0) or ""
 
 
 def extract(parts, key, bank, year, reference, ce):
