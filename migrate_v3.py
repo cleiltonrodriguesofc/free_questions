@@ -113,20 +113,34 @@ def migrate(engine, batches, apply=False):
         print("Carga confirmada")
 
 
+def target_url(config, key="DATABASE_URL"):
+    value = config.get(key)
+    if not value:
+        raise ValueError(f"{key} ausente no .env local")
+    try:
+        url = make_url("postgresql://" + value[11:] if value.startswith("postgres://") else value)
+    except (SQLAlchemyError, ValueError):
+        raise ValueError(f"Formato inválido em {key}") from None
+    if url.drivername not in ("postgresql","postgresql+psycopg2"):
+        raise ValueError(f"{key} não aponta para PostgreSQL. Confira --db-var.")
+    return url
+
+
 if __name__=="__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("folder",type=Path)
     parser.add_argument("--apply",action="store_true")
+    parser.add_argument("--db-var", choices=("DATABASE_URL","PROD_DATABASE_URL"),
+                        default="DATABASE_URL", help="Variável do .env local usada nesta execução")
     args = parser.parse_args()
     try:
+        url = target_url(dotenv_values(Path(__file__).with_name(".env")), args.db_var)
+        print("Destino:", args.db_var, "| PostgreSQL | porta", url.port or "padrão",
+              "|", "GRAVAÇÃO" if args.apply else "SIMULAÇÃO")
         batches = prepare(args.folder)
-        value = dotenv_values(Path(__file__).with_name(".env")).get("DATABASE_URL")
-        if not value:
-            raise ValueError("DATABASE_URL ausente no .env local")
-        url = make_url(value.replace("postgres://","postgresql://",1))
-        if url.drivername not in ("postgresql","postgresql+psycopg2"):
-            raise ValueError("É necessário PostgreSQL")
         migrate(create_engine(url,hide_parameters=True,connect_args={"connect_timeout":12}),batches,args.apply)
+    except ValueError as exc:
+        raise SystemExit(str(exc)) from None
     except SQLAlchemyError as exc:
         raise SystemExit("Falha no PostgreSQL. Confira destino, conexão e permissões. "+
                          type(exc).__name__+" "+str(getattr(getattr(exc,"orig",None),"pgcode","")))
