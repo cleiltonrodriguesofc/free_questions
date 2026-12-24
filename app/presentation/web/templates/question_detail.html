@@ -39,6 +39,13 @@
     </div>
 
     <!-- Enunciado -->
+    {% if crops and crops.get(question.id) %}
+    <details class="fq-crop"><summary>Ver questão original</summary>
+      {% for pos in crops[question.id] %}
+      <img loading="lazy" alt="Questão original, parte {{ loop.index }}" src="/questions/{{ question.id }}/recorte/{{ pos }}">
+      {% endfor %}
+    </details>
+    {% endif %}
     <div class="question-statement" style="margin-bottom:1.5rem;white-space:pre-wrap;overflow-wrap:anywhere;">{{ question.statement }}</div>
 
     <!-- Opções -->
@@ -160,3 +167,4 @@ function checkAnswer(selected, isCorrect) {
 </script>
 
 {% endblock %}
+
