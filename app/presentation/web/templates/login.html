@@ -1,40 +1,29 @@
 {% extends "base.html" %}
-{% block title %}Login{% endblock %}
+{% block title %}Entrar{% endblock %}
 {% block content %}
-<div class="auth-wrapper">
-  <div class="auth-card">
-    <div class="auth-logo">
-      <div class="brand-icon">⚡</div>
-      <h1>BACEN Study</h1>
-      <p>Simulador de questões para BACEN e TCE-MA</p>
-    </div>
-
-    {% if error %}
-    <div class="alert-error" role="alert">{{ error }}</div>
+{% set signup = request.url.path == '/register' %}
+<section class="fq-auth">
+  <header>
+    <div class="fq-brand"><span>FQ</span>FreeQuestions</div>
+    <h1>{{ 'Crie sua conta' if signup else 'Entre na sua conta' }}</h1>
+    <p>{{ 'Salve seu progresso e acompanhe seus acertos por matéria.' if signup else 'Continue de onde parou nos estudos.' }}</p>
+  </header>
+  {% if error %}<p role="alert" class="alert-error">{{ error }}</p>{% endif %}
+  {% if not signup and request.query_params.get('registered') %}<p role="status">Conta criada. Entre com seu e-mail e senha.</p>{% endif %}
+  <form method="post" action="{{ '/register' if signup else '/login' }}">
+    {% if signup %}
+    <label>Nome<input class="form-input" name="name" value="{{ name|default('') }}" autocomplete="name" maxlength="100" placeholder="Seu nome" required></label>
     {% endif %}
-
-    {% if request.query_params.get('registered') %}
-    <div style="background:hsla(142,65%,48%,0.12);border:1px solid hsla(142,65%,48%,0.3);border-radius:8px;padding:0.75rem 1rem;color:hsl(142,65%,65%);font-size:0.875rem;margin-bottom:1.25rem;">
-      ✅ Conta criada com sucesso! Faça login para continuar.
-    </div>
+    <label>E-mail<input class="form-input" name="email" value="{{ email|default('') }}" type="email" autocomplete="{{ 'email' if signup else 'username' }}" maxlength="80" placeholder="voce@exemplo.com" required></label>
+    {% if not signup %}
+    <button class="fq-legacy" type="button" onclick="const f=this.form.elements.email; f.type='text'; f.placeholder='Nome de usuário'; f.parentNode.firstChild.textContent='Usuário'; this.hidden=true; f.focus()">Usar nome de usuário antigo</button>
     {% endif %}
-
-    <form method="post" action="/login" id="login-form">
-      <div class="form-group">
-        <label class="form-label" for="username">Usuário</label>
-        <input class="form-input" type="text" id="username" name="username" placeholder="seu_usuario" required autocomplete="username"/>
-      </div>
-      <div class="form-group">
-        <label class="form-label" for="password">Senha</label>
-        <input class="form-input" type="password" id="password" name="password" placeholder="••••••••" required autocomplete="current-password"/>
-      </div>
-      <button class="btn btn-primary btn-full btn-lg" type="submit" id="login-btn">Entrar →</button>
-    </form>
-
-    <div class="auth-footer">
-{% if registration_open %}      Não tem conta? <a href="/register">Criar conta gratuita</a>{% endif %}
-    </div>
-  </div>
-</div>
+    <label>Senha<input class="form-input" type="password" name="password" autocomplete="{{ 'new-password' if signup else 'current-password' }}" {% if signup %}minlength="8" placeholder="Pelo menos 8 caracteres"{% endif %} required></label>
+    {% if signup %}
+    <label>Confirme a senha<input class="form-input" type="password" name="confirm_password" autocomplete="new-password" minlength="8" required></label>
+    {% endif %}
+    <button class="btn btn-primary btn-full btn-lg" type="submit">{{ 'Criar conta' if signup else 'Entrar' }}</button>
+  </form>
+  <footer>{% if signup %}Já tem conta? <a href="/login">Entrar</a>{% else %}Ainda não tem conta? <a href="/register">Criar conta</a>{% endif %}</footer>
+</section>
 {% endblock %}
-
