@@ -13,6 +13,64 @@ START = re.compile(r"^(\d{1,3})\.\s*(?=\(|CEBRASPE\b|CESPE\b|$)")
 KEY = re.compile(r"\b(\d{1,3})\.?\s+(?:LETRA\s+([A-E])|((?:IN)?CORRET[AO]|ERRAD[AO]|CERT[AO]))\b", re.I)
 
 
+NUMBER = re.compile(r"^(\d{1,3})\.\s*")
+SEP = r"(?:\s*[/–—]\s*|\s+-\s+)"
+YEAR = re.compile(r"\b(?:19|20)\d{2}\b")
+COMMENT = re.compile(r"(?im)^comentários?\s*:")
+
+
+def identity(raw):
+    """Lê só o cabeçalho. Mantém hífens internos em DPE-DF e PC-GO."""
+    text = NUMBER.sub("", raw, count=1).lstrip()
+    if text.startswith("("):
+        end = text.find(")", 0, 180)
+        if end < 0:
+            return None
+        header, body = text[1:end], text[end+1:]
+    else:
+        header, _, body = text.partition("\n")
+    fields = re.split(SEP, " ".join(header.split()))
+    if len(fields) < 3 or not re.fullmatch(r"[A-Za-zÀ-ÿ0-9 ._-]{2,40}", fields[0]):
+        return None
+    years = [v for v in fields[1:] if YEAR.fullmatch(v)]
+    orgs = [v for v in fields[1:] if not YEAR.fullmatch(v)]
+    if len(years)!=1 or not orgs or not orgs[0]:
+        return None
+    return fields[0].upper(), orgs[0].upper(), int(years[0]), body.strip()
+
+
+def fingerprint(info):
+    if not info or len(info[3]) < 15:
+        return None
+    # Conserva pontuação e caixa do enunciado, alternativas e texto de apoio.
+    return hashlib.sha256(json.dumps([*info[:3], " ".join(info[3].split())],
+                                      ensure_ascii=False).encode()).hexdigest()
+
+
+def commented(items):
+    evidence = defaultdict(set)
+    block = []
+    for item in [*items, (0,0,0,"LISTA DE QUESTÕES - FIM")]:
+        text = item[-1]
+        if HEADER.match(text) or START.match(text) or identity(text):
+            if block:
+                raw = "\n".join(x[-1] for x in block)
+                chunks = COMMENT.split(raw, maxsplit=1)
+                key = fingerprint(identity(chunks[0]))
+                if key and len(chunks)==2:
+                    marks = re.findall(r"(?i)\bquestão\s+(incorreta|correta)\b", chunks[1])
+                    for mark in marks:
+                        evidence[key].add(("C" if mark.lower()=="correta" else "E", True))
+                    for letter in re.findall(r"(?i)gabarito\s*:?\s*letra\s+([a-e])\b",chunks[1]):
+                        evidence[key].add((letter.upper(),False))
+            if HEADER.match(text):
+                break
+            block = [item]
+        elif block:
+            block.append(item)
+    return evidence
+
+
 def lines(doc):
     for page in doc:
         rows = []
@@ -27,9 +85,9 @@ def lines(doc):
             yield page.number, y, x, text
 
 
-def sections(doc):
+def sections(items):
     active = None
-    for item in lines(doc):
+    for item in items:
         text = item[-1]
         if HEADER.match(text):
             if active:
@@ -43,7 +101,7 @@ def sections(doc):
 
 def split(section):
     pos = next((i for i,t in enumerate(section) if t[-1].upper()=="GABARITO"),len(section))
-    starts = [i for i,t in enumerate(section[:pos]) if START.match(t[-1])]
+    starts = [i for i,t in enumerate(section[:pos]) if START.match(t[-1]) or identity(t[-1])]
     return starts, pos
 
 
@@ -64,26 +122,47 @@ def preview(path, out):
     out.mkdir(parents=True, exist_ok=True)
     rows = []
     with fitz.open(path) as doc:
-        for sec, section in enumerate(sections(doc),1):
+        items = []
+        for item in lines(doc):
+            if items and re.fullmatch(r"\d{1,3}\.", items[-1][-1]) and identity(item[-1]) and not NUMBER.match(item[-1]):
+                prev = items.pop()
+                item = (*prev[:3], prev[-1] + " " + item[-1])
+            items.append(item)
+        evidence = commented(items)
+        for sec, section in enumerate(sections(items),1):
             starts,pos = split(section)
             if not starts:
                 continue
             topic = " ".join(t[-1] for t in section[:starts[0]])
             answers = keys(section[pos:])
-            numbers = [int(START.match(section[j][-1])[1]) for j in starts]
+            numbers = [int(m[1]) if (m:=NUMBER.match(section[j][-1])) else None for j in starts]
+            complete = (set(answers)==set(range(1,len(starts)+1))
+                        and all(len(v)==1 for v in answers.values()))
             for index,(a,b) in enumerate(zip(starts,starts[1:]+[pos])):
                 num = numbers[index]
                 raw = "\n".join(t[-1] for t in section[a:b])
+                info = identity(raw)
+                signature = fingerprint(info)
+                corroboration = evidence.get(signature, set())
+                body = NUMBER.sub("", raw, count=1).strip()
+                year = YEAR.search(body.split(")")[0][:125])
                 problems = []
-                answer = None
-                if numbers.count(num)!=1 or num!=index+1 or len(answers[num])!=1:
+                answer = binary = None
+                method = "pendente"
+                candidate = answers.get(index+1, [])
+                if len(candidate)==1:
+                    if corroboration and corroboration != set(candidate):
+                        problems.append("Divergência com a resolução comentada")
+                    elif num==index+1 and numbers.count(num)==1:
+                        answer,binary = candidate[0]
+                        method = "número na seção"
+                    elif complete and corroboration == set(candidate):
+                        answer,binary = candidate[0]
+                        method = "posição confirmada pela resolução comentada"
+                if not answer:
                     problems.append("Numeração ou gabarito ambíguo")
-                else:
-                    answer, binary = answers[num][0]
-                if set(numbers) != set(answers) or len(numbers)!=len(set(numbers)):
+                if not complete:
                     problems.append("Conferir sequência da seção")
-                body = START.sub("", raw, count=1).strip()
-                year = re.search(r"\b(?:19|20)\d{2}\b",body.split(")")[0][:125])
                 parts = re.split(r"(?mi)^[ \t]*\(?([a-e])\)[ \t]*",body)
                 labels = "".join(parts[1::2]).upper()
                 if labels:
@@ -111,7 +190,10 @@ def preview(path, out):
                     page.get_pixmap(matrix=fitz.Matrix(1.6,1.6),clip=clip).save(out/filename)
                     images.append(filename)
                 rows.append(dict(section=sec,topic=topic,number=num,page=p0+1,
-                                 year=int(year[0]) if year else None,statement=parts[0].strip(),
+                                 position=index+1, board=info[0] if info else None,
+                                 organization=info[1] if info else None, fingerprint=signature,
+                                 match_method=method,
+                                 year=info[2] if info else (int(year[0]) if year else None),statement=parts[0].strip(),
                                  options=opts,answer=answer,review=True,
                                  reasons=problems,images=images))
     return rows
@@ -126,7 +208,7 @@ def run(files, out):
     html = ['<!doctype html><meta charset="utf-8"><title>Revisão V3</title>',
             '<style>body{max-width:900px;margin:auto;font:17px system-ui;color:#142d40}img{width:100%}article{border-top:2px solid #198477;padding:1em}strong{color:#9b4017}pre{white-space:pre-wrap}</style><h1>Revisão de apostilas</h1>']
     for digest,paths in groups.items():
-        folder = out / digest
+        folder = out / ("headers-v1-" + digest)
         folder.mkdir(exist_ok=True)
         data = folder / "preview.json"
         if data.exists():
@@ -141,10 +223,12 @@ def run(files, out):
         print(paths[0],summary)
         html.append(f"<h2>{escape(str(paths[0]))}</h2><p>{summary}</p>")
         for row in rows:
-            html.append(f"<article><b>{escape(row['topic'])} · nº {row['number']} · pág. {row['page']}</b>")
+            html.append(f"<article><b>{escape(row['topic'])} · posição {row['position']} · nº original {row['number'] or 'ausente'} · pág. {row['page']}</b>")
+            metadata = " / ".join(str(row[k]) for k in ("board","organization","year") if row[k])
+            html.append(f"<p>{escape(metadata)} · {escape(row['match_method'])}</p>")
             html.append("<p><strong>"+escape(" / ".join(row['reasons']))+"</strong></p>")
             for name in row["images"]:
-                html.append(f'<img loading="lazy" alt="Recorte original" src="{digest}/{escape(name)}">')
+                html.append(f'<img loading="lazy" alt="Recorte original" src="{folder.name}/{escape(name)}">')
             text = "\n".join([row["statement"], *row["options"]])
             html.append("<details><summary>Texto e gabarito para conferência</summary><pre>"+
                         escape(text)+"</pre>Gabarito: "+(row["answer"] or "pendente")+"</details></article>")
