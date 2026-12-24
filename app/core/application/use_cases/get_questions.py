@@ -6,10 +6,13 @@ from app.core.infrastructure.database.models import QuestionModel, SubjectModel
 
 
 class GetQuestionsUseCase:
-    def __init__(self, db: Session):
+    def __init__(self, db: Session, ids=None):
+        self.ids = ids
         self.db = db
 
     def filtered(self, query, subject_id=None, topic=None, source=None):
+        if self.ids is not None:
+            query = query.filter(QuestionModel.id.in_(self.ids))
         if subject_id is not None:
             query = query.filter(QuestionModel.subject_id == subject_id)
         if topic:
@@ -47,8 +50,13 @@ class GetQuestionsUseCase:
     def get_filter_options(self, subject_id=None):
         subjects = self.db.query(SubjectModel).order_by(SubjectModel.name).all()
         sources = self.db.query(QuestionModel.source).filter(QuestionModel.source != "").distinct()
+        if self.ids is not None:
+            subjects = self.db.query(SubjectModel).filter(SubjectModel.id.in_(
+                self.filtered(self.db.query(QuestionModel.subject_id)))).order_by(SubjectModel.name).all()
+            sources = self.filtered(sources)
         return {
             "subjects": subjects,
             "sources": [value for (value,) in sources.order_by(QuestionModel.source).all()],
             "topics": self.list_topics(subject_id),
         }
+

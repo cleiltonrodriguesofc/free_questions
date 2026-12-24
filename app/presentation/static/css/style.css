@@ -1,5 +1,5 @@
 /* ═══════════════════════════════════════════════════════════════
-   BACEN Study Simulator — Premium Dark Design System
+   FreeQuestions — componentes de interface
    ═══════════════════════════════════════════════════════════════ */
 
 :root {
@@ -599,3 +599,4 @@ h1, h2, h3, h4 { font-weight: 700; line-height: 1.2; }
   .bar-name { min-width: 130px; font-size: 0.78rem; }
   .question-card { padding: 1.25rem; }
 }
+

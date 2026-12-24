@@ -1,6 +1,6 @@
 import os
 from sqlalchemy import create_engine, event
-from sqlalchemy.engine import Engine
+from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import sessionmaker, Session
 from app.core.infrastructure.database.models import Base
 
@@ -24,7 +24,7 @@ engine = create_engine(
 )
 
 
-@event.listens_for(Engine, "connect")
+@event.listens_for(engine, "connect")
 def _configure_connection(dbapi_connection, connection_record):
     """Aplica PRAGMAs de performance apenas no SQLite."""
     if _is_sqlite:
@@ -39,7 +39,17 @@ SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
 def init_db() -> None:
     """Cria todas as tabelas se não existirem."""
-    Base.metadata.create_all(bind=engine)
+    try:
+        Base.metadata.create_all(bind=engine)
+    except OperationalError as exc:
+        reason = str(exc.orig).lower()
+        if "tenant/user" in reason and "not found" in reason:
+            raise RuntimeError(
+                "Supabase não reconheceu o projeto/usuário. Verifique se o projeto "
+                "está ativo e copie a DATABASE_URL do Session pooler em Connect. "
+                "Confira região e usuário postgres.<referência>."
+            ) from None
+        raise
 
 
 def get_db():

@@ -1,3 +1,4 @@
+from app.presentation.web.routers.questions import crop_positions
 from fastapi import APIRouter, Request, Depends, HTTPException
 from fastapi.responses import HTMLResponse
 from fastapi.templating import Jinja2Templates
@@ -23,4 +24,5 @@ def show_result(request: Request, attempt_id: int, db: Session = Depends(get_db)
     return templates.TemplateResponse("result.html", {
         "request": request,
         "attempt": attempt,
+        "crops": crop_positions(db, [a.question_id for a in attempt.answers]),
     })

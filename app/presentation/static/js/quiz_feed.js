@@ -12,7 +12,9 @@ async function loadTopics(subjectId) {
         const endpoint = subjectId
             ? `/questions/api/subjects/${encodeURIComponent(subjectId)}/topics`
             : '/questions/api/topics';
-        const res = await fetch(endpoint, { signal: controller.signal });
+        const params = new URLSearchParams(new FormData(topicSelect.form));
+        for (const field of ['subject_id', 'topic', 'source']) params.delete(field);
+        const res = await fetch(endpoint + '?' + params, { signal: controller.signal });
         if (!res.ok) throw new Error('Não foi possível carregar os tópicos.');
         const { topics } = await res.json();
         if (controller.signal.aborted) return;
@@ -135,3 +137,4 @@ function submitAnswer(questionId) {
     })
     .finally(() => inFlight.delete(questionId));
 }
+

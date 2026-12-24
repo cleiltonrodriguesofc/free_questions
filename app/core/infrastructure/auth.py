@@ -3,10 +3,16 @@ Autenticação simples com sessão assinada via itsdangerous.
 """
 import os
 import bcrypt
+import secrets
 from itsdangerous import URLSafeTimedSerializer, BadSignature, SignatureExpired
 from fastapi import Request, HTTPException, status
 
-SECRET_KEY: str = os.getenv("JWT_SECRET", "bacen-study-secret-INSECURE-dev-only")
+PRODUCTION = os.getenv("RENDER") == "true" or os.getenv("ENV") == "production"
+SECRET_KEY = os.getenv("JWT_SECRET", "").strip()
+if PRODUCTION and (len(SECRET_KEY) < 32 or "INSECURE-dev-only" in SECRET_KEY):
+    raise RuntimeError("Configure JWT_SECRET com pelo menos 32 caracteres aleatórios.")
+if not SECRET_KEY or "INSECURE-dev-only" in SECRET_KEY:
+    SECRET_KEY = secrets.token_urlsafe(48)
 SESSION_COOKIE = "study_session"
 SESSION_MAX_AGE = 60 * 60 * 24 * 7  # 7 dias
 
@@ -81,3 +87,4 @@ def get_optional_user_id(request: Request, db: Session = None) -> int | None:
             return None
             
     return user_id
+

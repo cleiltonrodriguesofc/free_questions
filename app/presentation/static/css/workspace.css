@@ -1,0 +1,61 @@
+.fq-shell{padding-left:232px;background:var(--bg-base)}
+.fq-side{position:fixed;inset:0 auto 0 0;width:232px;z-index:200;background:white;border-right:1px solid #dfe7f5;padding:26px 16px;overflow:auto}
+.fq-brand,#fq-menu a{display:flex;align-items:center;gap:11px;color:#183357;font-weight:650;text-decoration:none}
+.fq-brand{font-size:18px;letter-spacing:-.6px;margin:0 6px 38px}
+.fq-brand span{border-radius:11px;padding:9px;background:#174dc8;color:white;font-size:15px;letter-spacing:-1px}
+#fq-menu small{display:block;margin:0 14px 14px;color:#566c89;font-weight:700;letter-spacing:1.5px;font-size:11px}
+#fq-menu a{padding:13px;margin:4px 0;border-radius:10px;font-size:14px}
+#fq-menu a:hover,#fq-menu [aria-current]{background:#eaf1ff;color:#1247bf}
+#fq-menu .fq-exit{margin-top:32px;border-top:1px solid #e3ebf7;color:#566c89;font-size:13px}
+#fq-toggle{display:none}
+.fq-shell .study-hero{padding:clamp(20px,3vw,36px);border-radius:18px}
+.fq-shell .study-hero h1{overflow-wrap:anywhere;font-size:clamp(1.6rem,3vw,2.35rem)}
+.fq-insights{margin-bottom:1rem}
+.fq-score{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:2px 14px;font-size:.85rem;margin:10px 0;color:#203d69;overflow-wrap:anywhere}
+.fq-score progress{accent-color:#175ad7;width:100%;height:8px}
+.fq-score b,.fq-score small{text-align:right}
+.fq-shell .study-week{margin-top:1.4rem}
+.fq-shell .study-day{grid-template-rows:1.5rem 108px auto auto}
+@media(max-width:980px){
+.fq-shell{padding-left:0}
+.fq-side{position:sticky;top:0;width:100%;display:flex;align-items:center;justify-content:space-between;padding:12px 16px;overflow:visible;border-bottom:1px solid #dfe7f5}
+.fq-brand{margin:0}
+#fq-toggle{display:block;background:#eef4ff;border:0;border-radius:9px;color:#14449f;font:inherit;padding:9px 12px;cursor:pointer}
+#fq-menu{display:none;position:absolute;top:100%;right:0;left:0;max-height:78vh;overflow:auto;background:white;box-shadow:var(--shadow-md);padding:16px}
+#fq-toggle[aria-expanded=true]+#fq-menu{display:block}
+.fq-shell .main-content{padding-bottom:2rem}
+}
+@media(max-width:530px){
+.fq-shell .study-metrics{grid-template-columns:1fr 1fr}
+.fq-shell .study-metrics>:last-child{grid-column:1/-1}
+.fq-shell .study-actions a{width:100%}
+}
+.fq-crop{margin:0 0 16px;color:#1549ad}
+.fq-crop summary{cursor:pointer;font-weight:650}
+.fq-crop img{display:block;max-width:100%;height:auto;margin:10px auto}
+
+
+:root { --brand-accent:var(--brand-primary); --brand-accent-dark:var(--brand-primary-dark); }
+.auth-wrapper { background:var(--bg-base); }
+.auth-card { box-shadow:var(--shadow-md); }
+.dashboard-hero { background:var(--bg-surface); }
+.btn-exam:hover { box-shadow:var(--shadow-brand); }
+.fq-calendar { display:grid; grid-template-columns:repeat(7,1fr); gap:4px; text-align:center; margin:1rem 0; font-size:.82rem; }
+.fq-calendar span { padding:.35rem 0; border-radius:8px; }
+.fq-calendar .active { background:var(--brand-primary); color:white; font-weight:700; }
+#erros { margin-top:1rem; max-height:18rem; overflow:auto; overflow-wrap:anywhere; }
+#erros summary { cursor:pointer; font-weight:700; color:var(--brand-primary); }
+#erros a { display:block; padding:.65rem 0; border-bottom:1px solid var(--border); }
+.study-subject small { color:var(--text-secondary); }
+.main-content:has(.fq-auth) { min-height:100svh; display:grid; place-items:center; padding:1.25rem 1rem; }
+.fq-auth { width:min(100%,440px); min-width:0; padding:clamp(1.25rem,5vw,2.35rem); background:white; border:1px solid var(--border); border-radius:20px; box-shadow:var(--shadow-md); }
+.fq-auth .fq-brand { margin:0 0 1.65rem; }
+.fq-auth h1 { font-size:1.55rem; letter-spacing:-.04em; }
+.fq-auth p,.fq-auth footer { font-size:.91rem; color:var(--text-secondary); margin:.4rem 0 1.35rem; }
+.fq-auth label { display:block; font-size:.91rem; font-weight:600; margin:1rem 0; }
+.fq-auth input { margin-top:.4rem; background:var(--bg-base); font-size:1rem; }
+.fq-auth footer { text-align:center; margin:1.3rem 0 0; }
+.fq-auth a,.fq-legacy { color:var(--brand-primary); font-weight:600; }
+.fq-legacy { background:none; border:0; cursor:pointer; }
+.fq-auth .alert-error { color:var(--brand-danger); }
+.fq-auth [role=status] { padding:.75rem; background:var(--bg-elevated); border-radius:8px; }

@@ -1,0 +1,59 @@
+<!doctype html><html lang="pt-BR"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FreeQuestions · Estudo local</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f1f5fc;color:#172d4a;font:16px/1.55 system-ui}main,nav{max-width:860px;margin:auto;padding:18px}header{background:#103360;color:white}nav,.bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap}nav a{color:white}nav b{margin-right:auto;font-size:20px}article{background:white;border:1px solid #d6e2ef;padding:clamp(12px,3vw,30px);border-radius:16px;margin:16px 0}button,select{padding:10px 16px;background:white;border:1px solid #b6cce5;border-radius:9px;color:#164976;cursor:pointer;font:inherit}button:hover{border-color:#1362bd}button:disabled{cursor:default;opacity:.6}#next{background:#155aa4;color:white;margin-left:auto}#answers button{margin:5px 0;text-align:left;width:100%}img{width:100%;display:block}small{color:#455f80}h1{font-size:24px;margin:5px 0}#status{font-weight:bold;color:#075c55}#why{background:#fff2d2;color:#874317}#question,details{overflow-wrap:anywhere}summary{cursor:pointer;color:#20518a}#why:not(:empty){padding:12px}details{margin-top:16px}#sources{font-size:14px}
+</style>
+<header><nav><b>FreeQuestions</b><a href="index.html">Treino</a><a href="alertas.html">Revisão</a></nav></header>
+<main><h1 id="title"></h1><small id="stats"></small>
+<p class="bar"><select aria-label="Concurso" id="bank"><option value="">Todos os concursos</option></select><span id="count"></span></p>
+<article id="card"><small id="meta"></small><p id="why"></p><div id="images"></div>
+<details id="question"><summary>Texto extraído</summary><p id="body"></p></details>
+<div id="answers"></div><p id="status" aria-live="polite"></p>
+<details id="sources"><summary>Origem e páginas</summary><div id="paths"></div></details></article>
+<div class="bar"><button id="prev">Anterior</button><button id="next">Próxima</button></div></main>
+<script>
+const data=__PAYLOAD__, el=id=>document.getElementById(id), state=new Map();
+let rows=data.rows,i=0;
+el('title').textContent=data.alerts?'Revisão de alertas':'Treino desde o início';
+el('stats').textContent=data.summary.treino+' para treino · '+data.summary.alertas+' em revisão · '+data.summary.pendencias+' PDFs ou leituras pendentes';
+for(const name of new Set(rows.flatMap(q=>q.banks)))el('bank').add(new Option(name,name));
+function image(parent,source,name){
+ const pic=document.createElement('img');pic.alt='Recorte da apostila';pic.loading='lazy';
+ pic.src=source.document+'/'+name;parent.append(pic);
+}
+function render(){
+ const q=rows[i];el('card').hidden=!q;el('prev').disabled=!i;el('next').disabled=i+1>=rows.length;
+ el('count').textContent=q?(i+1)+' de '+rows.length:'Nenhuma questão neste grupo';
+ if(!q)return;
+ el('meta').textContent=[...q.banks,q.board,q.organization,q.year].filter(Boolean).join(' · ');
+ el('why').textContent=q.reasons.join(' • ');el('body').textContent=q.statement;
+ el('question').open=false;el('sources').open=false;
+ for(const name of ['paths','images','answers'])el(name).replaceChildren();
+ q.sources.forEach((src,j)=>{
+ const dest=j?el('paths'):el('images');
+ const label=document.createElement('p');
+ label.textContent=data.docs[src.document].map(p=>p.path).join(' · ')+' — pág. '+src.page+' · posição '+src.position+(data.alerts?' · gabarito '+(src.answer||'pendente'):'');
+ el('paths').append(label);
+ for(const name of src.images)image(dest,src,name);
+ });
+ el('status').textContent='';
+ if(data.alerts)return;
+ const binary=q.options.length===2 && q.options[0]==='Certo';
+ q.options.forEach((opt,n)=>{
+ const code=(binary?'CE':'ABCDE')[n],btn=document.createElement('button');
+ btn.textContent=binary?opt:code+' · '+opt;
+ btn.disabled=state.has(q.id);
+ btn.onclick=()=>{state.set(q.id,code);render()};
+ el('answers').append(btn);
+ });
+ if(state.has(q.id)){
+ const choice=state.get(q.id),label=c=>binary?(c==='C'?'Certo':'Errado'):c;
+ el('status').textContent=(choice===q.answer?'Acertou! ':'Resposta incorreta. ')+'Tu marcaste '+label(choice)+'. Gabarito '+label(q.answer)+'.';
+ }
+}
+el('bank').onchange=()=>{rows=data.rows.filter(q=>!el('bank').value||q.banks.includes(el('bank').value));i=0;render()};
+el('prev').onclick=()=>{i--;render();scrollTo(0,0)};
+el('next').onclick=()=>{i++;render();scrollTo(0,0)};
+render();
+</script></html>

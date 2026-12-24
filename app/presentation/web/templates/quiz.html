@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "question_view.html" import show_question %}
 {% block title %}{{ mode_label }}{% endblock %}
 {% block content %}
 
@@ -36,7 +37,7 @@
       {% endif %}
     </div>
 
-    <div class="question-statement">{{ question.statement }}</div>
+    {{ show_question(question.id, question.statement, crops) }}
 
     {% set is_ce = question.options|length == 2 and question.options[0].label == 'C' and question.options[1].label == 'E' %}
     <div class="options-list" id="options-{{ question.id }}">
@@ -49,8 +50,7 @@
             <input type="radio" id="q{{ question.id }}_{{ option.label }}"
                    name="q_{{ question.id }}" value="{{ option.label }}"
                    data-qid="{{ question.id }}"
-                   data-correct="{{ 'true' if option.is_correct else 'false' }}"
-                   onchange="selectOption({{ question.id }}, '{{ option.label }}', {{ 'true' if option.is_correct else 'false' }})"/>
+                   onchange="selectOption({{ question.id }}, '{{ option.label }}')"/>
             <span style="font-size:1.3rem;">{{ '✅' if option.label == 'C' else '❌' }}</span>
             <span class="option-text">{{ option.text }}</span>
           </label>
@@ -62,8 +62,7 @@
           <input type="radio" id="q{{ question.id }}_{{ option.label }}"
                  name="q_{{ question.id }}" value="{{ option.label }}"
                  data-qid="{{ question.id }}"
-                 data-correct="{{ 'true' if option.is_correct else 'false' }}"
-                 onchange="selectOption({{ question.id }}, '{{ option.label }}', {{ 'true' if option.is_correct else 'false' }})"/>
+                 onchange="selectOption({{ question.id }}, '{{ option.label }}')"/>
           <span class="option-key">{{ option.label }}</span>
           <span class="option-text">{{ option.text }}</span>
         </label>
@@ -75,12 +74,7 @@
     <!-- Feedback imediato (study_mode) -->
     <div id="feedback-{{ question.id }}" style="display:none;margin-top:1rem;">
       <div id="badge-{{ question.id }}" style="display:inline-flex;align-items:center;gap:0.5rem;padding:0.4rem 1rem;border-radius:20px;font-weight:700;font-size:0.88rem;"></div>
-      {% if question.explanation %}
-      <div class="answer-explanation" style="margin-top:0.75rem;">
-        <div style="font-size:0.72rem;font-weight:700;color:var(--brand-accent);text-transform:uppercase;letter-spacing:0.06em;margin-bottom:0.3rem;">💡 Comentário</div>
-        {{ question.explanation }}
-      </div>
-      {% endif %}
+      <div class="answer-explanation" hidden id="comment-{{ question.id }}"></div>
     </div>
     {% endif %}
   </div>
@@ -114,15 +108,6 @@ const STUDY_MODE = {{ 'true' if study_mode else 'false' }};
 const answers = {};
 let currentQ = 1;
 let elapsed = 0;
-
-// Mapa: {question_id: {correct_label, options_map}}
-const QUESTION_META = {
-  {% for q in questions %}
-  {{ q.id }}: {
-    correct: "{{ (q.options | selectattr('is_correct') | first).label if (q.options | selectattr('is_correct') | list) else '' }}",
-  },
-  {% endfor %}
-};
 
 // Construir mapa question_id → índice
 const questionIds = [{% for q in questions %}{{ q.id }}{% if not loop.last %},{% endif %}{% endfor %}];
@@ -175,7 +160,8 @@ function prevQuestion() { if (currentQ > 1) goToQuestion(currentQ - 1); }
 // Rastrear quais questões já foram respondidas (para study_mode)
 const answeredQuestions = {};
 
-function selectOption(qid, label, isCorrect) {
+async function selectOption(qid, label) {
+  if (answeredQuestions[qid]) return;
   answers[qid] = label;
   document.getElementById('answers-json').value = JSON.stringify(answers);
 
@@ -192,13 +178,25 @@ function selectOption(qid, label, isCorrect) {
   // Study mode: feedback imediato
   if (STUDY_MODE && !answeredQuestions[qid]) {
     answeredQuestions[qid] = true;
-    _showStudyFeedback(qid, label, isCorrect);
+    const inputs = document.querySelectorAll(`#options-${qid} input`);
+    inputs.forEach(input => input.disabled = true);
+    try {
+      const res = await fetch(`/quiz/feedback/{{ attempt.id }}/${qid}?selected=${encodeURIComponent(label)}`, {method:'POST'});
+      if (!res.ok) throw Error();
+      const data = await res.json();
+      const comment = document.getElementById(`comment-${qid}`);
+      comment.hidden = !data.explanation;
+      comment.textContent = data.explanation || '';
+      _showStudyFeedback(qid, label, data.correct_label);
+    } catch {
+      document.getElementById(`feedback-${qid}`).style.display = 'block';
+      document.getElementById(`badge-${qid}`).textContent = 'Correção indisponível. Confere o resultado ao finalizar.';
+    }
   }
 }
 
-function _showStudyFeedback(qid, selected, isCorrect) {
-  const meta = QUESTION_META[qid];
-  const correct = meta ? meta.correct : '';
+function _showStudyFeedback(qid, selected, correct) {
+  const isCorrect = selected === correct;
 
   // Colorir todas as opções
   document.querySelectorAll(`#options-${qid} .option-label`).forEach(el => {
@@ -261,3 +259,4 @@ function onSubmit() {
 }
 </script>
 {% endblock %}
+

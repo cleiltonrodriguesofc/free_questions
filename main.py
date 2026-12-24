@@ -1,5 +1,5 @@
 """
-BACEN Study Simulator
+FreeQuestions
 FastAPI + Clean Architecture + Jinja2 + SQLite/PostgreSQL
 """
 from dotenv import load_dotenv
@@ -14,7 +14,7 @@ from sqlalchemy import text
 from app.core.infrastructure.database.session import init_db, get_db
 from app.presentation.web.routers import auth, home, quiz, results, stats, questions
 
-app = FastAPI(title="BACEN Study Simulator", version="1.0.0", docs_url=None, redoc_url=None)
+app = FastAPI(title="FreeQuestions", version="1.0.0", docs_url=None, redoc_url=None)
 
 # Static files
 app.mount("/static", StaticFiles(directory="app/presentation/static"), name="static")
@@ -40,3 +40,4 @@ def health(db = Depends(get_db)):
         return {"status": "ok"}
     except SQLAlchemyError:
         return JSONResponse({"status": "unavailable"}, status_code=503)
+

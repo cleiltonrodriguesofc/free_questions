@@ -2,6 +2,20 @@
 
 Plataforma de estudo para concursos: banco filtrável, treino com correção imediata, simulados, revisão espaçada e painel de desempenho.
 
+## Modo concurso
+
+Em Questões, escolha Desenvolvimento ou Infraestrutura e Segurança. A referência é o [edital BNB 2022, seção 14.2](https://cdn.cebraspe.org.br/concursos/BANCO_DO_NORDESTE_22/arquivos/ED_1_2022_BNB_ABERTURA.PDF#page=27). A triagem por matéria e tópico é aproximada. As regras estão em `app/core/application/use_cases/contest.py`.
+
+- Escolaridade usa o cabeçalho e a identificação do BNB 2022. Questões sem evidência ficam em “Sem identificação”.
+- Dificuldade considera a primeira resposta de cada conta. Com cinco ou mais contas, os cortes de acerto são 50% para média e 80% para fácil. Abaixo de 50% a questão é difícil. Os filtros são independentes.
+- A seleção se aplica ao banco de questões. O simulado geral continua abrangendo o acervo inteiro.
+
+## Contas
+
+O cadastro em `/register` é aberto e não envia confirmação de e-mail. Qualquer conta pode consultar os recortes e as questões. Use apenas materiais que possam ser compartilhados com esse público. O e-mail ocupa o identificador existente de até 80 caracteres e o nome é salvo em `study_profiles`. Usuários antigos continuam com o mesmo identificador.
+
+No Render, configure `JWT_SECRET` aleatório com pelo menos 32 caracteres antes de publicar. A aplicação lê `DATABASE_URL`. A variável `PROD_DATABASE_URL` é uma opção do utilitário de migração.
+
 ## Rodar localmente
 
 1. Crie um ambiente virtual com Python 3.12 e rode `pip install -r requirements.txt`.
@@ -19,3 +33,82 @@ Plataforma de estudo para concursos: banco filtrável, treino com correção ime
 ## Publicação
 
 A inicialização cria as novas tabelas de forma aditiva, sem excluir as tabelas existentes. Para produção, configure `DATABASE_URL` e um `JWT_SECRET` próprio. Use `GET /health` para conferir a conexão com o banco.
+
+## Recuperar o PostgreSQL
+
+Se aparecer "tenant/user ... not found", confira a organização, o estado do projeto
+e a URL do Session pooler no painel Supabase em Connect. Use host, região,
+porta e usuário do mesmo projeto. Atualize DATABASE_URL no ambiente do serviço,
+sem registrar segredos no Git. Preserve JWT_SECRET. Reinicie e confira /health.
+
+Para trocar de instância, suspenda escritas, faça backup da base antiga e restaure
+o esquema da aplicação com dados e sequências em um destino vazio de teste.
+Confira contagens de usuários, questões, alternativas, tentativas e revisões,
+login e histórico antes de mudar DATABASE_URL. Mantenha o original para reversão.
+Uma inicialização vazia só cria tabelas. Não remova DATABASE_URL em produção.
+
+## TI bancária
+
+Execute no ambiente configurado para a base desejada. A simulação requer tabelas
+existentes e reverte as inserções ao terminar. Sequências PostgreSQL podem avançar.
+
+```sh
+python import_bank_it.py ti_bancaria.json
+python import_bank_it.py ti_bancaria.json --apply
+```
+
+A carga explícita cria as tabelas ausentes. Os atalhos aparecem em /questions/
+após importar. O arquivo inicial contém exercícios autorais para treino comum
+de TI, sem atribuição a editais ou bancas. Para importar provas autorizadas,
+use outro JSON com a mesma estrutura, kind igual a "prova", year inteiro e
+reference com banca, cargo, caderno e número da questão. Revise o gabarito
+antes da carga. A ferramenta lê arquivos locais, sem baixar provas.
+
+## Apostilas e provas anteriores
+
+Use a raiz do repositório e ajuste os caminhos. Guarde PDFs e lotes privados
+fora do Git. As pastas podem ter subpastas de fase, dia, matéria e aula.
+O banco indica o alvo do treino. A fonte continua identificada como apostila.
+
+```sh
+python extract_bank_it.py BNB "../BNB TI - Pre-Edital" ../bnb-aulas.json
+python extract_bank_it.py BASA "../BASA TC TI - Estudo por Fases" ../basa-aulas.json
+```
+
+Para restringir a matérias, acrescente por exemplo
+`--filter "Dados|Software|Programacao|Redes"`. Sem filtro entram também
+as matérias básicas. As pastas provas ficam separadas. O extrator v2 requer texto
+selecionável. Confira o relatório de arquivos sem questões, alternativas,
+comentários e gabaritos antes de importar. Use um nome de saída novo por execução.
+
+### Provas
+
+```sh
+python extract_exam.py ../bnb-revisao.json --bnb2022 ../provas/bnb
+python extract_exam.py ../bb-revisao.json --pdf ../provas/bb/prova.pdf --key ../bb.txt --bank BB --year 2023 --reference "Cesgranrio TI versão 1"
+```
+
+O primeiro comando baixa do Cebraspe o caderno 772_BNB_001_01 e o gabarito
+definitivo. A correção usa a transcrição do gabarito desse caderno no código.
+O segundo é um exemplo para provas com alternativas (A) a (E) em linhas
+separadas. Informe um TXT com pares como 1 A, 2 B, 3 X (anulada), somente
+da versão e das questões desejadas. Ajuste --columns 1 para coluna única
+e --ce para certo/errado. Confira sempre os enunciados na página indicada,
+incluindo textos de apoio, figuras, tabelas e código. Corrija os recortes,
+defina topic e marque review como false em cada item conferido. Remova
+itens incompletos. A importação recusa pendências.
+
+- [BASA 2024](https://www.qconcursos.com/questoes-de-concursos/provas/cesgranrio-2024-banco-da-amazonia-tecnico-cientifico-tecnologia-da-informacao)
+- [BB 2023](https://www.qconcursos.com/questoes-de-concursos/provas/cesgranrio-2023-banco-do-brasil-agente-de-tecnologia-microrregiao-158-ti)
+- [Caixa 2024](https://www.qconcursos.com/questoes-de-concursos/provas/cesgranrio-2024-caixa-tecnico-bancario-novo-tecnologia-da-informacao)
+
+### Importação após revisão
+
+```sh
+python import_bank_it.py ../bnb-aulas.json
+python import_bank_it.py ../bnb-aulas.json --apply
+```
+
+Repita para cada lote conferido. Para um banco novo, inicialize a aplicação
+antes da simulação. Não publique material privado sem autorização.
+
