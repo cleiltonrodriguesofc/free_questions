@@ -153,3 +153,9 @@ class QuestionCrop(Base):
     question_id = Column(Integer, ForeignKey("questions.id", ondelete="CASCADE"), primary_key=True)
     position = Column(Integer, primary_key=True)
     content = Column(LargeBinary, nullable=False)
+
+
+class StudyProfileModel(Base):
+    __tablename__ = "study_profiles"
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    name = Column(String(100), nullable=False)
