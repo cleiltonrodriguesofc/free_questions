@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "question_view.html" import show_question %}
 {% block title %}Resultado do Simulado{% endblock %}
 {% block content %}
 
@@ -70,7 +71,7 @@
       <span style="background:hsla(35,90%,55%,0.15);color:var(--brand-warning);border:1px solid hsla(35,90%,55%,0.3);border-radius:20px;padding:0.2rem 0.6rem;font-size:0.72rem;font-weight:700;">📌 Para revisão</span>
       {% endif %}
     </div>
-    <div class="answer-q">{{ a.question_statement[:300] }}{% if a.question_statement|length > 300 %}…{% endif %}</div>
+    {{ show_question(a.question_id, a.question_statement, crops, 'answer-q') }}
     <div class="answer-detail" style="margin-top:0.6rem;">
       Sua resposta: <strong style="color:{% if a.is_correct %}var(--brand-success){% else %}var(--brand-danger){% endif %}">{{ a.selected_label }}</strong>
       {% if not a.is_correct and a.correct_label %}
