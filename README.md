@@ -19,3 +19,33 @@ Plataforma de estudo para concursos: banco filtrável, treino com correção ime
 ## Publicação
 
 A inicialização cria as novas tabelas de forma aditiva, sem excluir as tabelas existentes. Para produção, configure `DATABASE_URL` e um `JWT_SECRET` próprio. Use `GET /health` para conferir a conexão com o banco.
+
+## Recuperar o PostgreSQL
+
+Se aparecer "tenant/user ... not found", confira a organização, o estado do projeto
+e a URL do Session pooler no painel Supabase em Connect. Use host, região,
+porta e usuário do mesmo projeto. Atualize DATABASE_URL no ambiente do serviço,
+sem registrar segredos no Git. Preserve JWT_SECRET. Reinicie e confira /health.
+
+Para trocar de instância, suspenda escritas, faça backup da base antiga e restaure
+o esquema da aplicação com dados e sequências em um destino vazio de teste.
+Confira contagens de usuários, questões, alternativas, tentativas e revisões,
+login e histórico antes de mudar DATABASE_URL. Mantenha o original para reversão.
+Uma inicialização vazia só cria tabelas. Não remova DATABASE_URL em produção.
+
+## TI bancária
+
+Execute no ambiente configurado para a base desejada. A simulação requer tabelas
+existentes e reverte as inserções ao terminar. Sequências PostgreSQL podem avançar.
+
+```sh
+python import_bank_it.py ti_bancaria.json
+python import_bank_it.py ti_bancaria.json --apply
+```
+
+A carga explícita cria as tabelas ausentes. Os atalhos aparecem em /questions/
+após importar. O arquivo inicial contém exercícios autorais para treino comum
+de TI, sem atribuição a editais ou bancas. Para importar provas autorizadas,
+use outro JSON com a mesma estrutura, kind igual a "prova", year inteiro e
+reference com banca, cargo, caderno e número da questão. Revise o gabarito
+antes da carga. A ferramenta lê arquivos locais, sem baixar provas.
