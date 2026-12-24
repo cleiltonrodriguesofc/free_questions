@@ -1,0 +1,182 @@
+[
+  {
+    "bank": "BNB",
+    "kind": "autoral",
+    "topic": "SQL",
+    "statement": "Qual cláusula seleciona apenas agências com mais de 50 contratos após GROUP BY agencia_id?",
+    "options": [
+      "WHERE COUNT(*) > 50",
+      "HAVING COUNT(*) > 50",
+      "ORDER BY COUNT(*)",
+      "LIMIT 50",
+      "DISTINCT agencia_id"
+    ],
+    "answer": "B",
+    "explanation": "HAVING filtra grupos após a agregação. WHERE filtra linhas antes dela."
+  },
+  {
+    "bank": "BNB",
+    "kind": "autoral",
+    "topic": "Transações",
+    "statement": "O débito foi executado, mas o crédito falhou na mesma transação. Que propriedade garante que ambos sejam desfeitos no rollback?",
+    "options": [
+      "Durabilidade",
+      "Disponibilidade",
+      "Isolamento",
+      "Atomicidade",
+      "Replicação"
+    ],
+    "answer": "D",
+    "explanation": "A atomicidade trata a transação como uma unidade indivisível."
+  },
+  {
+    "bank": "BNB",
+    "kind": "autoral",
+    "topic": "Arquitetura",
+    "statement": "Um serviço deve registrar a concessão de crédito e um evento no mesmo commit local para publicação posterior. Qual padrão atende ao requisito?",
+    "options": [
+      "Transactional Outbox",
+      "Circuit Breaker",
+      "Singleton",
+      "Proxy",
+      "Cache Aside"
+    ],
+    "answer": "A",
+    "explanation": "A outbox persiste o evento junto com a alteração de negócio. Um processo separado o publica."
+  },
+  {
+    "bank": "BASA",
+    "kind": "autoral",
+    "topic": "Modelagem",
+    "statement": "Um contrato pode ter vários garantidores e um garantidor pode participar de vários contratos. Como representar o vínculo e seu percentual em um esquema relacional normalizado?",
+    "options": [
+      "Campo com IDs separados por vírgula",
+      "Uma FK em contrato apenas",
+      "Tabela associativa com duas FKs e percentual",
+      "Uma FK em garantidor apenas",
+      "Uma coluna por garantidor"
+    ],
+    "answer": "C",
+    "explanation": "O percentual pertence à associação muitos para muitos."
+  },
+  {
+    "bank": "BASA",
+    "kind": "autoral",
+    "topic": "Testes",
+    "statement": "O sistema aceita prazos inteiros de 6 a 48 meses, inclusive. Qual conjunto testa os dois limites e os vizinhos imediatamente externos?",
+    "options": [
+      "6, 7, 47, 48",
+      "5, 6, 48, 49",
+      "5, 7, 47, 49",
+      "1, 6, 24, 48",
+      "6, 24, 48, 50"
+    ],
+    "answer": "B",
+    "explanation": "5 e 49 são inválidos e adjacentes aos extremos válidos."
+  },
+  {
+    "bank": "BASA",
+    "kind": "autoral",
+    "topic": "Continuidade",
+    "statement": "Admite-se perder no máximo 15 minutos de dados e retomar a operação em até duas horas. Qual é o RPO?",
+    "options": [
+      "2 horas",
+      "105 minutos",
+      "135 minutos",
+      "Zero",
+      "15 minutos"
+    ],
+    "answer": "E",
+    "explanation": "RPO mede a perda tolerável de dados no tempo. As duas horas representam o RTO."
+  },
+  {
+    "bank": "BB",
+    "kind": "autoral",
+    "topic": "APIs",
+    "statement": "O aplicativo repete um pedido de pagamento após timeout. Qual estratégia evita processar duas vezes a mesma solicitação?",
+    "options": [
+      "Aumentar o timeout",
+      "Trocar POST por GET",
+      "Gerar novo ID por tentativa",
+      "Persistir uma chave de idempotência por operação com restrição única e reaproveitar o resultado",
+      "Desabilitar logs"
+    ],
+    "answer": "D",
+    "explanation": "A mesma chave identifica as tentativas de uma operação e a unicidade protege contra concorrência."
+  },
+  {
+    "bank": "BB",
+    "kind": "autoral",
+    "topic": "Estruturas de dados",
+    "statement": "Qual estrutura retira primeiro a solicitação que chegou primeiro, sem prioridades?",
+    "options": [
+      "Fila FIFO",
+      "Pilha LIFO",
+      "Conjunto hash",
+      "Árvore binária de busca",
+      "Heap por valor"
+    ],
+    "answer": "A",
+    "explanation": "A fila FIFO preserva a ordem de chegada."
+  },
+  {
+    "bank": "BB",
+    "kind": "autoral",
+    "topic": "Dados",
+    "statement": "De 100 fraudes reais, um classificador detectou 80. Entre 200 alertas, 80 eram fraudes. Qual é a precisão da classe fraude?",
+    "options": [
+      "20%",
+      "80%",
+      "40%",
+      "50%",
+      "60%"
+    ],
+    "answer": "C",
+    "explanation": "Precisão é a razão entre verdadeiros positivos e alertas positivos, 80/200. A sensibilidade foi de 80%."
+  },
+  {
+    "bank": "Caixa",
+    "kind": "autoral",
+    "topic": "Engenharia de software",
+    "statement": "Qual requisito é de desempenho para a consulta de saldo?",
+    "options": [
+      "Listar lançamentos",
+      "Responder em até 2 s em 95% das consultas sob 500 requisições/s",
+      "Emitir extrato",
+      "Filtrar por data",
+      "Calcular juros"
+    ],
+    "answer": "B",
+    "explanation": "O requisito fixa uma meta mensurável de latência sob carga."
+  },
+  {
+    "bank": "Caixa",
+    "kind": "autoral",
+    "topic": "SQL",
+    "statement": "Qual operação mantém todos os clientes à esquerda, inclusive os sem contrato à direita?",
+    "options": [
+      "INNER JOIN",
+      "CROSS JOIN",
+      "RIGHT JOIN",
+      "INTERSECT",
+      "LEFT JOIN"
+    ],
+    "answer": "E",
+    "explanation": "LEFT JOIN mantém as linhas da esquerda e preenche com NULL os campos sem correspondência."
+  },
+  {
+    "bank": "Caixa",
+    "kind": "autoral",
+    "topic": "Métodos ágeis",
+    "statement": "No Scrum, quem responde pela gestão eficaz do Product Backlog, inclusive pela ordenação dos itens?",
+    "options": [
+      "Scrum Master",
+      "Patrocinador",
+      "Product Owner",
+      "Gerente de projetos",
+      "Auditor"
+    ],
+    "answer": "C",
+    "explanation": "O Product Owner pode delegar tarefas de gestão e continua responsável por elas."
+  }
+]
