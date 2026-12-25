@@ -125,6 +125,7 @@ function submitAnswer(questionId) {
             const exp = document.getElementById(`explanation-${questionId}`);
             exp.style.display = 'block';
             exp.querySelector('.exp-text').textContent = data.explanation;
+            window.explainMistake?.(exp, data.ai_ticket);
         }
     })
     .catch(err => {
@@ -137,4 +138,5 @@ function submitAnswer(questionId) {
     })
     .finally(() => inFlight.delete(questionId));
 }
+
 
