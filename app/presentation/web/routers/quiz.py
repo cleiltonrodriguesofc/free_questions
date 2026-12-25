@@ -1,3 +1,4 @@
+from app.core.infrastructure.ai_explanations import ticket, enabled
 from app.core.infrastructure.database.grading import resolve
 import json
 from app.presentation.web.routers.questions import crop_positions
@@ -38,7 +39,7 @@ def _render_quiz(request, db, result, mode_label, study_mode: bool = False):
         "crops": crop_positions(db, [q.id for q in result["questions"]]),
         "subject": result.get("subject"),
         "mode_label": mode_label,
-        "study_mode": study_mode,
+        "study_mode": study_mode, "ai_enabled": study_mode and enabled(),
     })
 
 
@@ -229,4 +230,6 @@ def feedback(request: Request, attempt_id: int, qid: int, selected: str, db: Ses
     decision = resolve(question)
     if not decision["correct_label"]:
         raise HTTPException(409)
+    decision["ai_ticket"] = ticket(uid, question, selected, decision)
     return decision
+
