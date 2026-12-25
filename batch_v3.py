@@ -81,6 +81,7 @@ def classify(batches):
             options = tuple(map(normalized,q["options"]))
             key = hashlib.sha256(dump([text,options]).encode()).hexdigest()
             q["id"] = key
+            q["comments"] = [dict(note, document=doc) for note in q.get("comments", [])]
             q["sources"] = [dict(document=doc,page=q["page"],position=q["position"],
                                  section=q["section"],number=q["number"],topic=q["topic"],
                                  board=q["board"],organization=q["organization"],year=q["year"],
@@ -119,6 +120,7 @@ def classify(batches):
             reasons.add("Enunciados próximos ou alternativas diferentes")
         if len(items)>1 and re.search(r"figura|diagrama|imagem|tabela|gráfico|a seguir",first["statement"],re.I):
             reasons.add("Comparar recortes antes de unificar")
+        first["comments"] = [c for q in items for c in q["comments"]]
         first["sources"] = [source for q in items for source in q["sources"]]
         first["reasons"] = sorted(reasons)
         first["review"] = bool(reasons)
@@ -150,6 +152,12 @@ def run(base, targets, out):
                    cache=hits,ocorrencias=sum(len(r) for _,r in batches),
                    treino=len(clean),alertas=len(alerts),pendencias=len(errors))
     write(out/"relatorio.json",dump(dict(summary=summary,documents=manifest,errors=errors)))
+    candidates = [dict(fingerprint=q["id"], statement=q["statement"], options=q["options"],
+                       imported=q["answer"], comments=q["comments"], reasons=q["reasons"],
+                       flagged=bool(q["reasons"] or any(c["flagged"] for c in q["comments"])
+                                    or len({c["text"] for c in q["comments"]}) > 1))
+                  for q in clean + alerts if q["comments"]]
+    write(out/"comentarios.json", dump(candidates))
     template = Path(__file__).with_name("batch_v3.html").read_text(encoding="utf8")
     for filename,rows in [("index",clean),("alertas",alerts)]:
         for q in rows:
@@ -167,3 +175,4 @@ if __name__=="__main__":
     parser.add_argument("--bancos",nargs="+",choices=ROOTS,default=list(ROOTS))
     args = parser.parse_args()
     run(args.root.resolve(),list(dict.fromkeys(args.bancos)),args.out.resolve())
+

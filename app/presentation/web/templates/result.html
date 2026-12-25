@@ -81,7 +81,7 @@
     {% if a.explanation %}
     <div class="answer-explanation">
       <div style="font-size:0.72rem;font-weight:700;color:var(--brand-accent);text-transform:uppercase;letter-spacing:0.06em;margin-bottom:0.4rem;">
-        {% if a.is_correct %}💡 Por que está correta{% else %}🔍 Por que você errou{% endif %}
+        Critério de correção
       </div>
       {{ a.explanation }}
     </div>
@@ -109,3 +109,4 @@ window.addEventListener('load', () => {
 });
 </script>
 {% endblock %}
+

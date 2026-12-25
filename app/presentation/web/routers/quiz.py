@@ -1,3 +1,4 @@
+from app.core.infrastructure.database.grading import resolve
 import json
 from app.presentation.web.routers.questions import crop_positions
 from typing import Optional
@@ -225,7 +226,7 @@ def feedback(request: Request, attempt_id: int, qid: int, selected: str, db: Ses
     question = db.get(QuestionModel, qid)
     if not question or selected not in {o.label for o in question.options}:
         raise HTTPException(422)
-    keys = [o.label for o in question.options if o.is_correct]
-    if len(keys) != 1:
+    decision = resolve(question)
+    if not decision["correct_label"]:
         raise HTTPException(409)
-    return {"correct_label": keys[0], "explanation": question.explanation}
+    return decision

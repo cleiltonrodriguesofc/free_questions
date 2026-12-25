@@ -35,6 +35,7 @@ class SubjectModel(Base):
 
 
 class QuestionModel(Base):
+    review_key = relationship("AnswerReview", uselist=False, lazy="selectin", cascade="all, delete-orphan")
     __tablename__ = "questions"
 
     id = Column(Integer, primary_key=True, index=True)
@@ -159,3 +160,23 @@ class StudyProfileModel(Base):
     __tablename__ = "study_profiles"
     user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
     name = Column(String(100), nullable=False)
+
+
+class AnswerReview(Base):
+    __tablename__ = "fq_answer_reviews"
+    question_id = Column(Integer, ForeignKey("questions.id", ondelete="CASCADE"), primary_key=True)
+    status = Column(String(20), nullable=False, default="unverified")
+    official = Column(String(8))
+    source = Column(Text)
+    technical = Column(String(8))
+    rationale = Column(Text)
+    teacher_comment = Column(Text)
+    comment_source = Column(Text)
+
+
+class GradingSnapshot(Base):
+    __tablename__ = "fq_grading_snapshots"
+    attempt_id = Column(Integer, ForeignKey("quiz_attempts.id", ondelete="CASCADE"), primary_key=True)
+    question_id = Column(Integer, ForeignKey("questions.id"), primary_key=True)
+    label = Column(String(8), nullable=False)
+    details = Column(Text, nullable=False)

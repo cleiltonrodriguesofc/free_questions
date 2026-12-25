@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% from "question_view.html" import show_question %}
 
-{% block title %}Banco de Questões - FreeQuestions{% endblock %}
+{% block title %}Banco de Questões{% endblock %}
 
 {% block content %}
 <div class="dashboard-hero" style="padding: 1.5rem 2rem; margin-bottom: 1.5rem;">
@@ -134,7 +134,7 @@
             </div>
             
             <div id="explanation-{{ q.id }}" class="answer-explanation" style="display:none; margin-top: 1rem;">
-                <div style="font-size:0.72rem;font-weight:700;color:var(--brand-accent);text-transform:uppercase;letter-spacing:0.06em;margin-bottom:0.4rem;">💡 Comentário</div>
+                <div style="font-size:0.72rem;font-weight:700;color:var(--brand-accent);text-transform:uppercase;letter-spacing:0.06em;margin-bottom:0.4rem;">Critério de correção</div>
                 <div class="exp-text"></div>
             </div>
         </div>

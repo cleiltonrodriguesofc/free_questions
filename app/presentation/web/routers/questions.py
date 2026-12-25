@@ -1,3 +1,4 @@
+from app.core.infrastructure.database.grading import resolve
 from typing import Optional
 from urllib.parse import urlencode
 from fastapi import APIRouter, Depends, Request, Query, HTTPException
@@ -151,21 +152,11 @@ def check_question_answer(
         
     if payload.selected_label not in {option.label for option in question.options}:
         raise HTTPException(status_code=422, detail="Alternativa inválida")
-    correct_options = [option for option in question.options if option.is_correct]
-    if len(correct_options) != 1:
+    decision = resolve(question)
+    if not decision["correct_label"]:
         raise HTTPException(status_code=409, detail="Questão sem gabarito confiável.")
-    correct_opt = correct_options[0]
-    is_correct = correct_opt.label == payload.selected_label
-    
+    is_correct = decision["correct_label"] == payload.selected_label
     schedule_review(db, user_id, question_id, is_correct)
     db.add(StudyAnswerModel(user_id=user_id, question_id=question_id, is_correct=is_correct))
     db.commit()
-    
-    return JSONResponse({
-        "is_correct": is_correct,
-        "correct_label": correct_opt.label if correct_opt else None,
-        "explanation": question.explanation
-    })
-
-
-
+    return JSONResponse({**decision, "is_correct": is_correct})

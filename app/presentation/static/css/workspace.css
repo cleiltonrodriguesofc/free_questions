@@ -59,3 +59,5 @@
 .fq-legacy { background:none; border:0; cursor:pointer; }
 .fq-auth .alert-error { color:var(--brand-danger); }
 .fq-auth [role=status] { padding:.75rem; background:var(--bg-elevated); border-radius:8px; }
+
+.answer-explanation { white-space:pre-line; overflow-wrap:anywhere; line-height:1.65; border-left:3px solid var(--brand-primary); }

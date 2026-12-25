@@ -1,3 +1,4 @@
+from app.core.infrastructure.database.grading import active
 """Indicadores a partir de respostas gravadas, não do tamanho dos simulados."""
 import os
 from collections import Counter, defaultdict
@@ -66,7 +67,7 @@ def get_progress(db, user_id):
         day["height"] = 100 * day["count"] / peak
     goal = db.get(StudyGoalModel, user_id)
     target = goal.daily_target if goal else 20
-    due = (db.query(SpacedReviewModel.question_id)
+    due = (active(db.query(SpacedReviewModel.question_id).join(QuestionModel, QuestionModel.id == SpacedReviewModel.question_id))
            .filter(SpacedReviewModel.user_id == user_id, SpacedReviewModel.next_review_date <= datetime.utcnow())
            .distinct().count())
     streak = 0
@@ -77,7 +78,7 @@ def get_progress(db, user_id):
     import calendar
     month = calendar.Calendar().monthdayscalendar(today.year, today.month)
     upcoming = Counter()
-    for stamp, in db.query(SpacedReviewModel.next_review_date).filter(
+    for stamp, in active(db.query(SpacedReviewModel.next_review_date).join(QuestionModel, QuestionModel.id == SpacedReviewModel.question_id)).filter(
             SpacedReviewModel.user_id == user_id, SpacedReviewModel.next_review_date > datetime.utcnow()):
         upcoming[stamp.replace(tzinfo=timezone.utc).astimezone(STUDY_TZ).date()] += 1
     return {
