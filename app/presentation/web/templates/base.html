@@ -9,7 +9,8 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap"/>
   <link rel="stylesheet" href="/static/css/style.css?v=3"/>
   <link rel="stylesheet" href="/static/css/study.css?v=2"/>
-  <link rel="stylesheet" href="/static/css/workspace.css?v=2"/>
+  <link rel="stylesheet" href="/static/css/workspace.css?v=3"/>
+  <script defer src="/static/js/explain.js?v=1"></script>
 </head>
 {% set signed = request.url.path not in ['/login', '/register'] and request.cookies.get('study_session') %}
 <body {% if signed %}class="fq-shell"{% endif %}>
@@ -43,10 +44,18 @@
   </script>
   {% endif %}
   <main class="main-content">
+    {% if ai_enabled %}
+    <details class="fq-ai-notice">
+      <summary>Explicações por IA ativas</summary>
+      Após um erro sem comentário, a OpenAI poderá receber a questão, as alternativas, sua escolha e o gabarito.
+      Recortes podem ser incluídos se habilitados. A explicação pode ser reutilizada por outros estudantes.
+    </details>
+    {% endif %}
     {% block content %}{% endblock %}
   </main>
 
 </body>
 </html>
+
 
 

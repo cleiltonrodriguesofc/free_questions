@@ -1,6 +1,6 @@
 from datetime import datetime
 from sqlalchemy import (
-    JSON, LargeBinary, Column, Integer, String, Boolean, Float, ForeignKey, DateTime, Text
+    JSON, LargeBinary, Column, Integer, String, Boolean, Float, ForeignKey, DateTime, Text, UniqueConstraint
 )
 from sqlalchemy.orm import DeclarativeBase, relationship
 
@@ -180,3 +180,21 @@ class GradingSnapshot(Base):
     question_id = Column(Integer, ForeignKey("questions.id"), primary_key=True)
     label = Column(String(8), nullable=False)
     details = Column(Text, nullable=False)
+
+
+
+class AIExplanation(Base):
+    __tablename__ = "fq_ai_explanations"
+    cache_key = Column(String(64), primary_key=True)
+    model = Column(String(100), nullable=False)
+    content = Column(Text)
+    started = Column(DateTime, nullable=False)
+
+
+class AIUsage(Base):
+    __tablename__ = "fq_ai_usage"
+    day = Column(String(10), primary_key=True)
+    slot = Column(Integer, primary_key=True)
+    user_id = Column(Integer, nullable=False)
+    user_slot = Column(Integer, nullable=False)
+    __table_args__ = (UniqueConstraint("day", "user_id", "user_slot"),)

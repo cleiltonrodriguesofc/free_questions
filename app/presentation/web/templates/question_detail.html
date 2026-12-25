@@ -125,6 +125,7 @@ async function checkAnswer(selected) {
   const box = document.getElementById('explanation-box');
   box.hidden = !data.explanation;
   box.textContent = data.explanation || '';
+  window.explainMistake?.(box, data.ai_ticket);
 
   // Desabilita todos os labels
   document.querySelectorAll('.option-label').forEach(el => {
@@ -171,5 +172,6 @@ async function checkAnswer(selected) {
 </script>
 
 {% endblock %}
+
 
 
