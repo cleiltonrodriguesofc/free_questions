@@ -157,3 +157,23 @@ revisar_gabaritos ~/revisoes.json --apply
 ```
 
 Guarde os arquivos de revisão fora do Git. Não use `migrate_v3.py` para atualizar uma base existente.
+
+
+## Explicações por IA
+
+No Render, em **Environment**, adicione `OPENAI_API_KEY` como segredo e publique novamente.
+Sem a chave, a correção funciona normalmente e a IA fica desligada. Para desativar mantendo a chave, use `FQ_AI_ENABLED=0`.
+O servidor cria `fq_ai_explanations` e `fq_ai_usage` na inicialização. Não recarregue o acervo.
+
+| Variável opcional | Padrão | Uso |
+|---|---|---|
+| FQ_AI_MODEL | gpt-4.1-mini | Modelo da Responses API |
+| FQ_AI_PER_USER | 15 | Chamadas novas por conta por dia UTC |
+| FQ_AI_DAILY | 60 | Chamadas novas de toda a aplicação por dia UTC |
+| FQ_AI_IMAGES | 0 | Use 1 para enviar até dois recortes PNG de questões com indícios de figura, somando até 1,5 MB |
+
+Erros em questões avulsas e treinos acionam a explicação depois da correção se não houver comentário ou justificativa. No resultado do simulado, use **Explicar com IA** em erros com gabarito registrado e ainda vigente. O pedido assinado expira em duas horas. Reabra o resultado para renovar. A explicação não modifica o gabarito nem o histórico.
+
+A integração envia à OpenAI o conteúdo da questão, opções, alternativa marcada, chave e situação da correção. Não inclui perfil, e-mail da conta, histórico ou comentários do professor. Confira se o material pode ser enviado ao serviço antes de ativar. O pedido usa `store=false`. As explicações ficam na base da aplicação e são reaproveitadas quando o conteúdo enviado, escolha, modelo e instrução coincidem. Chamadas com falha consomem cota local. Acertos e reaproveitamento de cache não consomem cota. A cobrança do provedor depende do uso, e essas cotas limitam chamadas, não valores monetários.
+
+Para testar sem consumir créditos, execute `python -m pytest -q tests/test_ai_explanations.py`.
