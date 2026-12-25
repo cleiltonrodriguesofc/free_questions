@@ -3,6 +3,7 @@ import hashlib
 import json
 import unicodedata
 from .models import AnswerReview
+from .verified_keys import VERIFIED_KEYS
 
 STATUSES = {"unverified": "Sem confirmação oficial", "final": "Definitivo",
             "changed": "Alterado pela banca", "void": "Anulada", "pending": "Em revisão"}
@@ -32,6 +33,10 @@ def resolve(question):
         status, official, source = "final", "A", "Cebraspe · 566_SEED_030_01 · questão 12 · " + SEED_URL
         if not technical:
             technical, rationale = "A", "Pilha segue LIFO. O último elemento inserido é o primeiro retirado."
+    # Only the exact imported statement and alternatives can match this registry.
+    verified = VERIFIED_KEYS.get(signature(question)) if status == "unverified" else None
+    if verified and question.year == verified[0] and verified[1] in labels:
+        status, official, source = "final", verified[1], verified[2]
     if status in ("final", "changed") and official in labels and source:
         key = official
     elif status == "unverified":
