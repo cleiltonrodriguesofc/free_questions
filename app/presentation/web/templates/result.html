@@ -90,6 +90,9 @@
       💡 Revise este conteúdo: a explicação comentada não estava disponível nesta questão.
     </div>
     {% endif %}
+    {% if ai_tokens and ai_tokens.get(a.question_id) %}
+      <div data-ai-ticket="{{ ai_tokens[a.question_id] }}"></div>
+    {% endif %}
   </div>
   {% endfor %}
 </div>
@@ -109,4 +112,5 @@ window.addEventListener('load', () => {
 });
 </script>
 {% endblock %}
+
 
