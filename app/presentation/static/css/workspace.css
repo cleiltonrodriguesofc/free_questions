@@ -61,3 +61,18 @@
 .fq-auth [role=status] { padding:.75rem; background:var(--bg-elevated); border-radius:8px; }
 
 .answer-explanation { white-space:pre-line; overflow-wrap:anywhere; line-height:1.65; border-left:3px solid var(--brand-primary); }
+
+
+.fq-ai {
+  display:grid; gap:.6rem; padding:1rem; margin-top:.85rem;
+  background:var(--bg-surface); border:1px solid var(--border); border-radius:12px;
+  color:var(--text-primary); white-space:normal; font-size:.94rem; line-height:1.6;
+}
+.fq-ai strong { color:var(--brand-primary); }
+.fq-ai [role=status] { white-space:pre-line; overflow-wrap:anywhere; }
+.fq-ai [role=status]:empty { display:none; }
+.fq-ai small { color:var(--text-muted); }
+.fq-ai button { justify-self:start; }
+.fq-ai button:disabled { display:none; }
+.fq-ai-notice { font-size:.84rem; color:var(--text-secondary); margin-bottom:1rem; line-height:1.55; }
+.fq-ai-notice summary { cursor:pointer; color:var(--brand-primary); font-weight:600; }
