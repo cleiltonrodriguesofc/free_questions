@@ -11,16 +11,17 @@ from app.core.infrastructure.database.models import AnswerReview, ImportedQuesti
 FIELDS = ("status", "official", "source", "technical", "rationale", "teacher_comment", "comment_source")
 
 
-def catalog(db, candidates, ids):
+def catalog(db, candidates, ids, include_all=False):
     by_key = {r["fingerprint"]: r for r in candidates}
     query = select(QuestionModel, ImportedQuestion).outerjoin(ImportedQuestion).options(
         selectinload(QuestionModel.options))
     if ids:
         query = query.where(QuestionModel.id.in_(ids))
+    query = query.order_by(QuestionModel.id)
     result = []
     for q, origin in db.execute(query):
         candidate = by_key.get(origin.fingerprint) if origin else None
-        if not candidate and not ids:
+        if not candidate and not ids and not include_all:
             continue
         fields = {name: getattr(q.review_key, name, None) for name in FIELDS}
         fields["status"] = fields["status"] or "unverified"
@@ -30,6 +31,9 @@ def catalog(db, candidates, ids):
             notes = [c for c in candidate["comments"] if c["document"].split("-")[-1] in documents]
         result.append(dict(id=q.id, signature=signature(q), statement=q.statement,
                            options={o.label: o.text for o in q.options}, current=resolve(q),
+                           year=q.year, source=q.source, topic=q.topic,
+                           fingerprint=origin.fingerprint if origin else None,
+                           origins=origin.origins if origin else [],
                            candidates=notes, flagged=bool(candidate and candidate["flagged"]),
                            approved=False, review=fields))
     return result
@@ -79,11 +83,11 @@ def main():
     load_dotenv()
     from app.core.infrastructure.database.session import SessionLocal
     with SessionLocal() as db:
-        if args.comments or args.ids:
+        if args.comments or args.ids or args.all:
             if args.apply:
                 parser.error("Exporte antes de aplicar")
             candidates = json.loads(args.comments.read_text(encoding="utf8")) if args.comments else []
-            rows = catalog(db, candidates, args.ids)
+            rows = catalog(db, candidates, args.ids, include_all=args.all)
             with args.file.open("x", encoding="utf8") as out:
                 json.dump(rows, out, indent=2, ensure_ascii=False)
             print("Para conferência", len(rows))
