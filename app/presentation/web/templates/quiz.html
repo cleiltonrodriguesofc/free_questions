@@ -187,6 +187,7 @@ async function selectOption(qid, label) {
       const comment = document.getElementById(`comment-${qid}`);
       comment.hidden = !data.explanation;
       comment.textContent = data.explanation || '';
+      window.explainMistake?.(comment, data.ai_ticket);
       _showStudyFeedback(qid, label, data.correct_label);
     } catch {
       document.getElementById(`feedback-${qid}`).style.display = 'block';
@@ -259,4 +260,5 @@ function onSubmit() {
 }
 </script>
 {% endblock %}
+
 
