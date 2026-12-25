@@ -1,3 +1,4 @@
+from app.core.infrastructure.ai_explanations import ticket, explain, enabled
 from app.core.infrastructure.database.grading import resolve
 from typing import Optional
 from urllib.parse import urlencode
@@ -66,7 +67,7 @@ def list_questions(
     result = use_case.execute(page=page, limit=20, subject_id=subject_id, topic=topic, source=source)
 
     return templates.TemplateResponse("questions.html", {
-        "request": request,
+        "request": request, "ai_enabled": enabled(),
         "profiles": PROFILES, "filters": active, "suffix": urlencode(active),
         "questions": result["items"],
         "crops": crop_positions(db, [q.id for q in result["items"]]),
@@ -112,7 +113,7 @@ def question_detail(
     active_filters = {k: v for k, v in {"subject_id": subject_id, "topic": topic, "source": source, **active}.items() if v is not None and v != ""}
     query_suffix = "?" + urlencode(active_filters) if active_filters else ""
     return templates.TemplateResponse("question_detail.html", {
-        "request": request,
+        "request": request, "ai_enabled": enabled(),
         "question": question,
         "crops": crop_positions(db, [question_id]),
         "prev_id": prev_id,
@@ -156,7 +157,23 @@ def check_question_answer(
     if not decision["correct_label"]:
         raise HTTPException(status_code=409, detail="Questão sem gabarito confiável.")
     is_correct = decision["correct_label"] == payload.selected_label
+    decision["ai_ticket"] = ticket(user_id, question, payload.selected_label, decision)
     schedule_review(db, user_id, question_id, is_correct)
     db.add(StudyAnswerModel(user_id=user_id, question_id=question_id, is_correct=is_correct))
     db.commit()
     return JSONResponse({**decision, "is_correct": is_correct})
+
+
+
+class ExplanationRequest(BaseModel):
+    token: str
+
+
+@router.post("/api/explain")
+def explain_mistake(payload: ExplanationRequest, request: Request, db: Session = Depends(get_db)):
+    uid = get_optional_user_id(request, db)
+    if uid is None:
+        raise HTTPException(401, "Sessão expirada.")
+    if len(payload.token) > 1024:
+        raise HTTPException(403, "Pedido inválido.")
+    return JSONResponse({"text": explain(db, uid, payload.token)}, headers={"Cache-Control": "no-store"})
