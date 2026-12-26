@@ -230,3 +230,27 @@ def feedback(request: Request, attempt_id: int, qid: int, selected: str, db: Ses
     if not decision["correct_label"]:
         raise HTTPException(409)
     return decision
+
+
+@router.get("/fgv/senado/{book}", response_class=HTMLResponse)
+def fgv_senado(book: int, request: Request, db: Session = Depends(get_db)):
+    from app.core.infrastructure.database.fgv import NAMES, mapping, KEY_URL
+    from app.core.infrastructure.database.grading import active
+    from app.core.infrastructure.database.models import QuestionModel, AnswerReview
+    uid = get_current_user_id(request, db)
+    if book not in (9, 10):
+        raise HTTPException(404)
+    numbers = mapping(book-9)
+    ids = list(numbers)
+    rows = active(db.query(QuestionModel)).filter(
+        QuestionModel.id.in_(ids), QuestionModel.review_key.has(AnswerReview.source == KEY_URL)).all()
+    if len(rows)!=len(ids):
+        return _quiz_notice(request, "Caderno em preparação. Nenhuma tentativa foi registrada.", 409)
+    repo = SqliteQuestionRepository(db)
+    by_id = {row.id: repo._to_entity(row) for row in rows}
+    questions = [by_id[i] for i in ids]
+    for q in questions:
+        q.statement = f"Questão original {numbers[q.id]}\n" + q.statement
+    attempt = SqliteAttemptRepository(db).create_attempt(uid,"full_exam",None,len(ids),16200,ids)
+    return _render_quiz(request, db, {"questions":questions, "attempt":attempt},
+                        "FGV · Senado 2022 · " + NAMES[book-9])
