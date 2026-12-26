@@ -1,5 +1,6 @@
 // Independent of grading: never modifies the selected answer or score.
-window.showAIExplanation = function (anchor, questionId, payload = {}) {
+(function () {
+function showAIExplanation(anchor, questionId, payload) {
     if (!anchor || anchor.parentElement.querySelector('.fq-ai-explanation')) return;
     const panel = document.createElement('section');
     panel.className = 'answer-explanation fq-ai-explanation';
@@ -52,11 +53,7 @@ window.showAIExplanation = function (anchor, questionId, payload = {}) {
 
 window.offerAIExplanation = function (anchor, questionId, isCorrect, payload = {}) {
     if (!anchor || anchor.parentElement.querySelector('.fq-ai-explanation, .fq-ai-request')) return;
-    if (isCorrect === false) {
-        window.showAIExplanation(anchor, questionId, payload);
-        return;
-    }
-    if (isCorrect !== true) return;
+    if (typeof isCorrect !== 'boolean') return;
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'btn btn-secondary fq-ai-request';
@@ -64,7 +61,9 @@ window.offerAIExplanation = function (anchor, questionId, isCorrect, payload = {
     button.textContent = 'Pedir explicação à IA';
     button.addEventListener('click', () => {
         button.remove();
-        window.showAIExplanation(anchor, questionId, {...payload, requested: true});
+        showAIExplanation(anchor, questionId, {...payload, requested: true});
     }, {once: true});
     anchor.after(button);
 };
+
+})();
