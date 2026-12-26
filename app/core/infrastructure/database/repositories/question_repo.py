@@ -63,7 +63,7 @@ class SqliteQuestionRepository(IQuestionRepository):
 
     def list_by_subject(self, subject_id: int, limit: int = 100) -> list[Question]:
         rows = (
-            self._db.query(QuestionModel)
+            active(self._db.query(QuestionModel))
             .filter_by(subject_id=subject_id)
             .limit(limit)
             .all()
@@ -137,7 +137,7 @@ class SqliteSubjectRepository(ISubjectRepository):
         self._db = db
 
     def _to_entity(self, m: SubjectModel) -> Subject:
-        count = self._db.query(func.count(QuestionModel.id)).filter_by(subject_id=m.id).scalar() or 0
+        count = active(self._db.query(func.count(QuestionModel.id))).filter_by(subject_id=m.id).scalar() or 0
         return Subject(
             id=m.id, name=m.name, slug=m.slug,
             phase=m.phase, day=m.day,
