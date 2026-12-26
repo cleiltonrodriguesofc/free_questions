@@ -81,12 +81,13 @@
 </div>
 
 <div style="margin-bottom: 1.5rem; color: var(--text-secondary); font-size: 0.9rem;">
+    {% if not current_subject_id %}<strong>Treino geral · até 5 por matéria</strong><br>{% endif %}
     Encontradas <strong style="color: var(--text-primary);">{{ total }}</strong> questões. 
-    {% if total_pages %}Página <strong style="color: var(--text-primary);">{{ page }}</strong> de <strong style="color: var(--text-primary);">{{ total_pages }}</strong>.{% endif %}
+    {% if total_pages %}Nesta rodada, {{ questions|length }} questões. Rodada <strong style="color: var(--text-primary);">{{ page }}</strong> de <strong style="color: var(--text-primary);">{{ total_pages }}</strong>.{% endif %}
 </div>
 
 <div style="display: flex; flex-direction: column; gap: 1.25rem;">
-    {% if not questions and filters %}<p>Sem questões para essa combinação. Tenta incluir as de escolaridade desconhecida ou sem amostra suficiente.</p>{% endif %}
+    {% if not questions and total %}<p>Os erros desta seleção voltam após 20 outras respostas. <a href="/questions/">Continuar no treino geral</a></p>{% elif not questions and filters %}<p>Sem questões para essa combinação. Tenta incluir as de escolaridade desconhecida ou sem amostra suficiente.</p>{% endif %}
     {% if questions %}
         {% for q in questions %}
         <div class="card subject-card" style="display: block; padding: 1.5rem;" id="qcard-{{ q.id }}">
@@ -139,7 +140,7 @@
             </div>
         </div>
         {% endfor %}
-    {% else %}
+    {% elif not total %}
         <div class="empty-state card">
             <div class="emoji">📭</div>
             <h3>Nenhuma questão encontrada</h3>
@@ -148,6 +149,11 @@
     {% endif %}
 </div>
 
+{% if questions %}
+<div style="text-align:center;margin-top:1rem">
+  <a class="btn btn-primary" href="?{{ request.url.include_query_params(page=1).query }}">Continuar do início da fila</a>
+</div>
+{% endif %}
 {% if total_pages > 1 %}
 <div style="display: flex; justify-content: center; align-items: center; gap: 1rem; margin-top: 2.5rem;">
     {% if page > 1 %}
@@ -167,7 +173,7 @@
     </span>
     
     {% if page < total_pages %}
-    <a href="?{% if suffix %}{{ suffix }}&{% endif %}page={{ page + 1 }}{% if current_subject_id %}&subject_id={{ current_subject_id }}{% endif %}{% if current_topic %}&topic={{ current_topic|urlencode }}{% endif %}{% if current_source %}&source={{ current_source|urlencode }}{% endif %}" class="btn btn-ghost">
+    <a id="next-round" href="?{% if suffix %}{{ suffix }}&{% endif %}page={{ page + 1 }}{% if current_subject_id %}&subject_id={{ current_subject_id }}{% endif %}{% if current_topic %}&topic={{ current_topic|urlencode }}{% endif %}{% if current_source %}&source={{ current_source|urlencode }}{% endif %}" class="btn btn-ghost">
         Próxima
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-left: 0.25rem;"><path d="m9 18 6-6-6-6"></path></svg>
     </a>
@@ -180,7 +186,7 @@
 </div>
 {% endif %}
 
-<script src="/static/js/quiz_feed.js?v=5"></script>
+<script src="/static/js/quiz_feed.js?v=6"></script>
 
 {% endblock %}
 
