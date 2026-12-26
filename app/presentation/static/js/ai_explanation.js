@@ -49,3 +49,22 @@ window.showAIExplanation = function (anchor, questionId, payload = {}) {
     retry.addEventListener('click', load);
     void load();
 };
+
+window.offerAIExplanation = function (anchor, questionId, isCorrect, payload = {}) {
+    if (!anchor || anchor.parentElement.querySelector('.fq-ai-explanation, .fq-ai-request')) return;
+    if (isCorrect === false) {
+        window.showAIExplanation(anchor, questionId, payload);
+        return;
+    }
+    if (isCorrect !== true) return;
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'btn btn-secondary fq-ai-request';
+    button.style.marginTop = '0.75rem';
+    button.textContent = 'Pedir explicação à IA';
+    button.addEventListener('click', () => {
+        button.remove();
+        window.showAIExplanation(anchor, questionId, {...payload, requested: true});
+    }, {once: true});
+    anchor.after(button);
+};
