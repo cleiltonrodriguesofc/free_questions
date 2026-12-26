@@ -1,4 +1,4 @@
-from app.core.infrastructure.database.grading import resolve
+from app.core.infrastructure.database.grading import resolve, active as training_only
 from typing import Optional
 from urllib.parse import urlencode
 from fastapi import APIRouter, Depends, Request, Query, HTTPException
@@ -95,6 +95,8 @@ def question_detail(
     get_current_user_id(request, db)
 
     q_repo = SqliteQuestionRepository(db)
+    if not training_only(db.query(QuestionModel.id)).filter_by(id=question_id).first():
+        raise HTTPException(404, "Questão fora do treino auditado.")
     question = q_repo.get_by_id(question_id)
     if not question:
         raise HTTPException(status_code=404, detail="Questão não encontrada")
@@ -146,7 +148,7 @@ def check_question_answer(
     if user_id is None:
         raise HTTPException(status_code=401, detail="Sessão expirada.")
     
-    question = db.query(QuestionModel).filter_by(id=question_id).first()
+    question = training_only(db.query(QuestionModel)).filter_by(id=question_id).first()
     if not question:
         raise HTTPException(status_code=404, detail="Questão não encontrada")
         
@@ -181,7 +183,7 @@ def question_explanation(
         raise HTTPException(401, "Sessão expirada.")
     if not payload.requested:
         raise HTTPException(403, "Usa o botão para pedir uma explicação à IA.")
-    question = db.get(QuestionModel, question_id)
+    question = training_only(db.query(QuestionModel)).filter_by(id=question_id).first()
     if question is None:
         raise HTTPException(404, "Questão não encontrada.")
     decision = resolve(question)

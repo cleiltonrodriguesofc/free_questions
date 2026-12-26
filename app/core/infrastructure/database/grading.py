@@ -4,7 +4,7 @@ import json
 import unicodedata
 from .models import AnswerReview
 
-STATUSES = {"unverified": "Sem confirmação oficial", "final": "Definitivo",
+STATUSES = {"audited": "Gabarito conferido na auditoria", "unverified": "Sem confirmação oficial", "final": "Definitivo",
             "changed": "Alterado pela banca", "void": "Anulada", "pending": "Em revisão"}
 BLOCKED = ("void", "pending")
 
@@ -32,7 +32,9 @@ def resolve(question):
         status, official, source = "final", "A", "Cebraspe · 566_SEED_030_01 · questão 12 · " + SEED_URL
         if not technical:
             technical, rationale = "A", "Pilha segue LIFO. O último elemento inserido é o primeiro retirado."
-    if status in ("final", "changed") and official in labels and source:
+    if status == "audited" and original == official and source:
+        key = original
+    elif status in ("final", "changed") and official in labels and source:
         key = official
     elif status == "unverified":
         key = original
@@ -62,4 +64,14 @@ def resolve(question):
 
 def active(query):
     from .models import QuestionModel
-    return query.filter(~QuestionModel.review_key.has(AnswerReview.status.in_(BLOCKED)))
+    from .models import OptionModel
+    from .training import SOURCE
+    from sqlalchemy import select, func
+    verified = (select(AnswerReview.question_id)
+                .join(OptionModel, OptionModel.question_id == AnswerReview.question_id)
+                .where(AnswerReview.status == "audited", AnswerReview.source == SOURCE,
+                       OptionModel.is_correct.is_(True),
+                       (AnswerReview.technical.is_(None) | (AnswerReview.technical == AnswerReview.official)))
+                .group_by(AnswerReview.question_id, AnswerReview.official)
+                .having(func.count() == 1, func.min(OptionModel.label) == AnswerReview.official))
+    return query.filter(QuestionModel.id.in_(verified))
