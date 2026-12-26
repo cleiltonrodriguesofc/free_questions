@@ -179,6 +179,8 @@ def question_explanation(
     uid = get_optional_user_id(request, db)
     if uid is None:
         raise HTTPException(401, "Sessão expirada.")
+    if not payload.requested:
+        raise HTTPException(403, "Usa o botão para pedir uma explicação à IA.")
     question = db.get(QuestionModel, question_id)
     if question is None:
         raise HTTPException(404, "Questão não encontrada.")
@@ -191,15 +193,14 @@ def question_explanation(
                 or attempt.mode not in {"custom", "subject", "review"}
                 or not db.get(QuizAttemptQuestionModel, (attempt.id, question_id))):
             raise HTTPException(404, "Tentativa de estudo indisponível.")
-        if (payload.selected_label not in {o.label for o in question.options}
-                or (payload.selected_label == decision["correct_label"] and not payload.requested)):
-            raise HTTPException(403, "Responde à questão e, se acertares, pede a explicação.")
+        if payload.selected_label not in {o.label for o in question.options}:
+            raise HTTPException(403, "Responde à questão antes de pedir a explicação.")
     else:
         last_answer = (db.query(StudyAnswerModel)
                        .filter_by(user_id=uid, question_id=question_id)
                        .order_by(StudyAnswerModel.id.desc()).first())
-        if not last_answer or (last_answer.is_correct and not payload.requested):
-            raise HTTPException(403, "Responde à questão e, se acertares, pede a explicação.")
+        if not last_answer:
+            raise HTTPException(403, "Responde à questão antes de pedir a explicação.")
     try:
         return JSONResponse(explain(db, question, decision, uid),
                             headers={"Cache-Control": "private, no-store"})
