@@ -66,10 +66,13 @@ def active(query):
     from .models import QuestionModel
     from .models import OptionModel
     from .training import SOURCE
+    from .fgv import KEY_URL, mapping
     from sqlalchemy import select, func
     verified = (select(AnswerReview.question_id)
                 .join(OptionModel, OptionModel.question_id == AnswerReview.question_id)
-                .where(AnswerReview.status == "audited", AnswerReview.source == SOURCE,
+                .where(((AnswerReview.status == "audited") & (AnswerReview.source == SOURCE)) |
+                       ((AnswerReview.status == "final") & (AnswerReview.source == KEY_URL) &
+                        AnswerReview.question_id.in_(set(mapping(0)) | set(mapping(1)))),
                        OptionModel.is_correct.is_(True),
                        (AnswerReview.technical.is_(None) | (AnswerReview.technical == AnswerReview.official)))
                 .group_by(AnswerReview.question_id, AnswerReview.official)
