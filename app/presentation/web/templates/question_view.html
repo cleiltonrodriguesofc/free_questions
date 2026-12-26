@@ -15,6 +15,10 @@
     {% endfor %}
   </details>
   {% endif %}
+  {% set shared = 'Figura no recorte original.' in statement and '\n\n' in statement %}
+  {% if shared and positions %}
+    <div class="{{ css }}" style="white-space:pre-wrap;overflow-wrap:anywhere;margin-bottom:1rem">{{ statement.rsplit('\n\n', 1)[-1] }}</div>
+  {% endif %}
   {% if positions and visual.show %}<details style="margin-bottom:1rem"><summary style="cursor:pointer">Ler enunciado em texto</summary>{% endif %}
   <div class="{{ css }}" style="white-space:pre-wrap;overflow-wrap:anywhere;margin-bottom:1.5rem">{{ statement }}</div>
   {% if positions and visual.show %}</details>{% endif %}
