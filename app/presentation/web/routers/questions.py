@@ -4,7 +4,7 @@ from urllib.parse import urlencode
 from fastapi import APIRouter, Depends, Request, Query, HTTPException
 from fastapi.responses import HTMLResponse, JSONResponse, Response
 from fastapi.templating import Jinja2Templates
-from pydantic import BaseModel
+from pydantic import BaseModel, StrictBool
 
 from app.core.infrastructure.auth import get_current_user_id, get_optional_user_id
 from app.core.infrastructure.database.session import get_db
@@ -163,6 +163,7 @@ def check_question_answer(
 
 
 class ExplanationRequest(BaseModel):
+    requested: StrictBool = False
     attempt_id: Optional[int] = None
     selected_label: Optional[str] = None
 
@@ -191,14 +192,14 @@ def question_explanation(
                 or not db.get(QuizAttemptQuestionModel, (attempt.id, question_id))):
             raise HTTPException(404, "Tentativa de estudo indisponível.")
         if (payload.selected_label not in {o.label for o in question.options}
-                or payload.selected_label == decision["correct_label"]):
-            raise HTTPException(403, "Explicação disponível após uma resposta incorreta.")
+                or (payload.selected_label == decision["correct_label"] and not payload.requested)):
+            raise HTTPException(403, "Responde à questão e, se acertares, pede a explicação.")
     else:
         last_answer = (db.query(StudyAnswerModel)
                        .filter_by(user_id=uid, question_id=question_id)
                        .order_by(StudyAnswerModel.id.desc()).first())
-        if not last_answer or last_answer.is_correct:
-            raise HTTPException(403, "Explicação disponível após uma resposta incorreta.")
+        if not last_answer or (last_answer.is_correct and not payload.requested):
+            raise HTTPException(403, "Responde à questão e, se acertares, pede a explicação.")
     try:
         return JSONResponse(explain(db, question, decision, uid),
                             headers={"Cache-Control": "private, no-store"})
