@@ -166,7 +166,7 @@ async function checkAnswer(selected) {
 
   // Mostra painel de feedback
   document.getElementById('feedback-panel').style.display = 'block';
-  if (!isCorrect) window.showAIExplanation?.(box, {{ question.id }});
+  window.offerAIExplanation?.(box, {{ question.id }}, isCorrect);
   document.getElementById('feedback-panel').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 }
 </script>

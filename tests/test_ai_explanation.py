@@ -133,6 +133,7 @@ def test_endpoint_permissions(engine, monkeypatch):
         assert client.post(path, json={}).status_code == 401
         client.cookies.set(SESSION_COOKIE, create_session_cookie(1))
         assert client.post(path, json={}).status_code == 403
+        assert client.post(path, json={"requested": True}).status_code == 403
         with Session(engine) as db:
             db.add(StudyAnswerModel(user_id=1, question_id=1, is_correct=False))
             db.add(QuizAttemptModel(id=1, user_id=1, mode="full_exam", total_questions=1))
@@ -140,9 +141,21 @@ def test_endpoint_permissions(engine, monkeypatch):
             db.add(QuizAttemptModel(id=3, user_id=1, mode="subject", total_questions=1))
             db.add_all([QuizAttemptQuestionModel(attempt_id=i, question_id=1) for i in (1, 2, 3)])
             db.commit()
-        assert client.post(path, json={"attempt_id": 1, "selected_label": "B"}).status_code == 404
-        assert client.post(path, json={"attempt_id": 2, "selected_label": "B"}).status_code == 404
+        assert client.post(path, json={"attempt_id": 1, "selected_label": "B", "requested": True}).status_code == 404
+        assert client.post(path, json={"attempt_id": 2, "selected_label": "B", "requested": True}).status_code == 404
         assert client.post(path, json={"attempt_id": 3, "selected_label": "A"}).status_code == 403
-        assert client.post(path, json={"attempt_id": 3, "selected_label": "B"}).status_code == 200
-        response = client.post(path, json={})
+        assert client.post(path, json={"attempt_id": 3, "selected_label": "B"}).status_code == 403
+        assert client.post(path, json={}).status_code == 403
+        assert client.post(path, json={"requested": False}).status_code == 403
+        assert client.post(path, json={"attempt_id": 3, "selected_label": "B", "requested": True}).status_code == 200
+        response = client.post(path, json={"requested": True})
         assert response.status_code == 200 and response.json()["cached"]
+
+        assert client.post(path, json={"attempt_id": 3, "selected_label": "A", "requested": True}).status_code == 200
+        assert client.post(path, json={"attempt_id": 1, "selected_label": "A", "requested": True}).status_code == 404
+        with Session(engine) as db:
+            db.add(StudyAnswerModel(user_id=1, question_id=1, is_correct=True))
+            db.commit()
+        assert client.post(path, json={}).status_code == 403
+        assert client.post(path, json={"requested": "false"}).status_code == 422
+        assert client.post(path, json={"requested": True}).status_code == 200

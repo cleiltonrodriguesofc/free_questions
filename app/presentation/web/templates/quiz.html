@@ -188,7 +188,7 @@ async function selectOption(qid, label) {
       comment.hidden = !data.explanation;
       comment.textContent = data.explanation || '';
       _showStudyFeedback(qid, label, data.correct_label);
-      if (label !== data.correct_label) window.showAIExplanation?.(comment, qid, {attempt_id: {{ attempt.id }}, selected_label: label});
+      if (data.correct_label) window.offerAIExplanation?.(comment, qid, label === data.correct_label, {attempt_id: {{ attempt.id }}, selected_label: label});
     } catch {
       document.getElementById(`feedback-${qid}`).style.display = 'block';
       document.getElementById(`badge-${qid}`).textContent = 'Correção indisponível. Confere o resultado ao finalizar.';
