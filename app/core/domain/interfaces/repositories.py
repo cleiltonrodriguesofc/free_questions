@@ -4,6 +4,9 @@ from app.core.domain.entities.question import Question, Subject, User
 
 
 class IQuestionRepository(ABC):
+    def general_round(self, user_id: int) -> list[Question]:
+        raise NotImplementedError
+
     @abstractmethod
     def get_by_id(self, question_id: int) -> Optional[Question]: ...
 

@@ -59,11 +59,11 @@ def list_questions(
     source: Optional[str] = Query(None),
     db: Session = Depends(get_db)
 ):
-    get_current_user_id(request, db)
+    uid = get_current_user_id(request, db)
 
     use_case, active = contest_filter(request, db)
     filter_options = use_case.get_filter_options(subject_id)
-    result = use_case.execute(page=page, limit=20, subject_id=subject_id, topic=topic, source=source)
+    result = use_case.execute(user_id=uid, page=page, limit=20, subject_id=subject_id, topic=topic, source=source)
 
     return templates.TemplateResponse("questions.html", {
         "request": request,
@@ -92,7 +92,7 @@ def question_detail(
     db: Session = Depends(get_db),
 ):
     """Exibe uma questão individualmente com gabarito imediato ao clicar."""
-    get_current_user_id(request, db)
+    uid = get_current_user_id(request, db)
 
     q_repo = SqliteQuestionRepository(db)
     if not training_only(db.query(QuestionModel.id)).filter_by(id=question_id).first():
@@ -103,13 +103,12 @@ def question_detail(
 
     # Busca IDs vizinhos (prev / next) dentro do mesmo filtro
     use_case, active = contest_filter(request, db)
-    base = use_case.filtered(db.query(QuestionModel.id), subject_id, topic, source)
-    base = base.order_by(QuestionModel.id)
-    ids = [row[0] for row in base.all()]
+    batches, _ = use_case.queue(uid, subject_id, topic, source)
+    ids = [i for batch in batches for i in batch]
 
     idx = ids.index(question_id) if question_id in ids else -1
     prev_id = ids[idx - 1] if idx > 0 else None
-    next_id = ids[idx + 1] if idx >= 0 and idx < len(ids) - 1 else None
+    next_id = ids[idx + 1] if idx >= 0 and idx < len(ids) - 1 else (ids[0] if ids and ids[0] != question_id else None)
 
     active_filters = {k: v for k, v in {"subject_id": subject_id, "topic": topic, "source": source, **active}.items() if v is not None and v != ""}
     query_suffix = "?" + urlencode(active_filters) if active_filters else ""

@@ -79,6 +79,11 @@ class SqliteQuestionRepository(IQuestionRepository):
         rows = q.order_by(func.random()).limit(limit).all()
         return [self._to_entity(r) for r in rows]
 
+    def general_round(self, user_id):
+        from app.core.application.use_cases.get_questions import GetQuestionsUseCase
+        batch = GetQuestionsUseCase(self._db).execute(user_id=user_id)
+        return [self._to_entity(row) for row in batch["items"]]
+
     def list_random_multi(self, selections: dict[int, int]) -> list[Question]:
         """Busca N questões aleatórias de cada subject_id. selections = {subject_id: count}."""
         import random

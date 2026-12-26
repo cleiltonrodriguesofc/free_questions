@@ -81,7 +81,34 @@ function submitAnswer(questionId) {
     })
     .then(data => {
         answered.add(questionId);
+        const more = document.getElementById('next-round');
+        if (more) {
+            const target = new URL(more.href);
+            target.searchParams.delete('page');
+            more.href = target.href;
+            more.textContent = 'Continuar treino →';
+        }
         btn.style.display = 'none';
+        const card = document.getElementById('qcard-' + questionId);
+        const next = document.createElement('button');
+        next.className = 'btn btn-secondary';
+        next.type = 'button';
+        next.style.marginTop = '1rem';
+        next.textContent = 'Continuar treino →';
+        next.onclick = () => {
+            const pending = [...card.parentElement.querySelectorAll('[id^="qcard-"]')]
+                .find(el => !answered.has(Number(el.id.slice(6))));
+            if (!pending) {
+                const url = new URL(location.href);
+                url.searchParams.delete('page');
+                location.assign(url);
+                return;
+            }
+            card.parentElement.append(card);
+            next.remove();
+            pending.scrollIntoView({block: 'center'});
+        };
+        card.append(next);
         document.querySelectorAll(`#opts-${questionId} input`).forEach(input => input.disabled = true);
         
         // Disable all options
@@ -105,7 +132,7 @@ function submitAnswer(questionId) {
         badge.style.display = 'inline-flex';
         
         if (data.is_correct) {
-            badge.innerHTML = '✅ Resposta Correta!';
+            badge.textContent = '✅ Acertaste! Foi para o fim da fila.';
             badge.style.background = 'hsla(142,70%,45%,0.15)';
             badge.style.color = 'var(--brand-success)';
             badge.style.border = '1px solid hsla(142,70%,45%,0.3)';
@@ -115,7 +142,7 @@ function submitAnswer(questionId) {
                 selectedEl.style.borderColor = 'hsla(0,70%,55%,0.4)';
                 selectedEl.style.color = 'var(--brand-danger)';
             }
-            badge.innerHTML = '❌ Resposta Incorreta';
+            badge.textContent = '❌ Incorreta. Volta após 20 outras respostas.';
             badge.style.background = 'hsla(0,70%,55%,0.12)';
             badge.style.color = 'var(--brand-danger)';
             badge.style.border = '1px solid hsla(0,70%,55%,0.3)';

@@ -8,7 +8,6 @@ from app.core.domain.entities.question import Question, Subject
 from app.core.domain.entities.attempt import QuizAttempt
 
 # ── Configurações padrão ──────────────────────────────────────────────────────
-FULL_EXAM_QUESTIONS = 100
 FULL_EXAM_TIME_S    = 4 * 60 * 60   # 4 horas
 
 SUBJECT_QUIZ_QUESTIONS = 10
@@ -67,8 +66,7 @@ class GetQuizUseCase:
             time_limit = SUBJECT_QUIZ_TIME_S
 
         elif mode == "full_exam":
-            # Distribui proporcionalmente pelas disciplinas com questões disponíveis
-            questions = self._build_proportional(FULL_EXAM_QUESTIONS)
+            questions = self._questions.general_round(user_id)
             time_limit = FULL_EXAM_TIME_S
 
         elif mode == "tce":
