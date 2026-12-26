@@ -133,6 +133,7 @@ def test_endpoint_permissions(engine, monkeypatch):
         assert client.post(path, json={}).status_code == 401
         client.cookies.set(SESSION_COOKIE, create_session_cookie(1))
         assert client.post(path, json={}).status_code == 403
+        assert client.post(path, json={"requested": True}).status_code == 403
         with Session(engine) as db:
             db.add(StudyAnswerModel(user_id=1, question_id=1, is_correct=False))
             db.add(QuizAttemptModel(id=1, user_id=1, mode="full_exam", total_questions=1))
@@ -146,3 +147,12 @@ def test_endpoint_permissions(engine, monkeypatch):
         assert client.post(path, json={"attempt_id": 3, "selected_label": "B"}).status_code == 200
         response = client.post(path, json={})
         assert response.status_code == 200 and response.json()["cached"]
+
+        assert client.post(path, json={"attempt_id": 3, "selected_label": "A", "requested": True}).status_code == 200
+        assert client.post(path, json={"attempt_id": 1, "selected_label": "A", "requested": True}).status_code == 404
+        with Session(engine) as db:
+            db.add(StudyAnswerModel(user_id=1, question_id=1, is_correct=True))
+            db.commit()
+        assert client.post(path, json={}).status_code == 403
+        assert client.post(path, json={"requested": "false"}).status_code == 422
+        assert client.post(path, json={"requested": True}).status_code == 200
