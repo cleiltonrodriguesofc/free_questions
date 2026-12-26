@@ -126,6 +126,7 @@ function submitAnswer(questionId) {
             exp.style.display = 'block';
             exp.querySelector('.exp-text').textContent = data.explanation;
         }
+        if (!data.is_correct) window.showAIExplanation?.(document.getElementById(`explanation-${questionId}`), questionId);
     })
     .catch(err => {
         console.error(err);

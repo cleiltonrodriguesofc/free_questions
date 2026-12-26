@@ -180,3 +180,19 @@ class GradingSnapshot(Base):
     question_id = Column(Integer, ForeignKey("questions.id"), primary_key=True)
     label = Column(String(8), nullable=False)
     details = Column(Text, nullable=False)
+
+
+class AIExplanationModel(Base):
+    """Cache independente do gabarito, compartilhado entre estudantes."""
+    __tablename__ = "fq_ai_explanations"
+    cache_key = Column(String(64), primary_key=True)
+    explanation = Column(Text, nullable=True)
+    model = Column(String(200), nullable=True)
+    lease = Column(String(32), nullable=False)
+    lease_until = Column(DateTime, nullable=False)
+
+
+class AIQuotaModel(Base):
+    __tablename__ = "fq_ai_quota"
+    bucket = Column(String(100), primary_key=True)
+    count = Column(Integer, nullable=False)

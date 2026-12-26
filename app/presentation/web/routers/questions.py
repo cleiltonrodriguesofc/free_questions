@@ -160,3 +160,47 @@ def check_question_answer(
     db.add(StudyAnswerModel(user_id=user_id, question_id=question_id, is_correct=is_correct))
     db.commit()
     return JSONResponse({**decision, "is_correct": is_correct})
+
+
+class ExplanationRequest(BaseModel):
+    attempt_id: Optional[int] = None
+    selected_label: Optional[str] = None
+
+
+@router.post("/api/questions/{question_id}/explanation")
+def question_explanation(
+    request: Request, question_id: int, payload: ExplanationRequest,
+    db: Session = Depends(get_db),
+):
+    from app.core.infrastructure.ai_explanation import explain, ExplanationUnavailable
+    from app.core.infrastructure.database.models import QuizAttemptModel, QuizAttemptQuestionModel
+
+    uid = get_optional_user_id(request, db)
+    if uid is None:
+        raise HTTPException(401, "Sessão expirada.")
+    question = db.get(QuestionModel, question_id)
+    if question is None:
+        raise HTTPException(404, "Questão não encontrada.")
+    decision = resolve(question)
+    if not decision["correct_label"]:
+        raise HTTPException(409, "Questão sem gabarito utilizável.")
+    if payload.attempt_id is not None:
+        attempt = db.get(QuizAttemptModel, payload.attempt_id)
+        if (not attempt or attempt.user_id != uid or attempt.finished_at
+                or attempt.mode not in {"custom", "subject", "review"}
+                or not db.get(QuizAttemptQuestionModel, (attempt.id, question_id))):
+            raise HTTPException(404, "Tentativa de estudo indisponível.")
+        if (payload.selected_label not in {o.label for o in question.options}
+                or payload.selected_label == decision["correct_label"]):
+            raise HTTPException(403, "Explicação disponível após uma resposta incorreta.")
+    else:
+        last_answer = (db.query(StudyAnswerModel)
+                       .filter_by(user_id=uid, question_id=question_id)
+                       .order_by(StudyAnswerModel.id.desc()).first())
+        if not last_answer or last_answer.is_correct:
+            raise HTTPException(403, "Explicação disponível após uma resposta incorreta.")
+    try:
+        return JSONResponse(explain(db, question, decision, uid),
+                            headers={"Cache-Control": "private, no-store"})
+    except ExplanationUnavailable as exc:
+        raise HTTPException(exc.status, str(exc)) from None

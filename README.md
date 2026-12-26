@@ -157,3 +157,21 @@ revisar_gabaritos ~/revisoes.json --apply
 ```
 
 Guarde os arquivos de revisão fora do Git. Não use `migrate_v3.py` para atualizar uma base existente.
+
+### Explicações complementares por IA
+
+Configure `OPENROUTER_API_KEY` nas variáveis de ambiente do Render (não no Git).
+O recurso usa exclusivamente `openrouter/free`, sem fallback pago. A correção é
+imediata; após um erro, a explicação é gerada em uma chamada separada na lista,
+na questão individual ou no simulado em modo estudo. O modo concurso não recebe
+explicações durante a prova. O texto de uma questão e suas alternativas são
+enviados à OpenRouter, não as informações pessoais nem a resposta selecionada.
+
+O cache PostgreSQL/SQLite é criado na inicialização do app e reaproveita a
+explicação entre estudantes. Alterações no enunciado, alternativas ou critério
+de correção invalidam o cache por hash. Há limites internos de 40 chamadas
+novas/dia, 10/minuto globalmente e 20/dia por usuário (UTC); cache não consome
+cota. Outros usos da mesma conta OpenRouter também podem consumir a cota do
+provedor. Falhas não impedem o estudo. Respostas incompletas ou sem texto não
+são armazenadas. Não há atualização automática do gabarito; a explicação não
+é confirmação oficial nem auditoria e não analisa os recortes de imagem.
