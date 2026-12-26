@@ -22,25 +22,30 @@ class GetQuestionsUseCase:
             query = query.filter(QuestionModel.source == source)
         return active(query)
 
+    def queue(self, user_id, subject_id=None, topic=None, source=None, limit=20):
+        from .practice_queue import history, rounds
+        rows = self.filtered(self.db.query(QuestionModel.id, QuestionModel.subject_id),
+                             subject_id, topic, source).order_by(QuestionModel.id).all()
+        return rounds(rows, history(self.db, user_id), user_id, subject_id is None, limit), len(rows)
+
     def execute(
         self,
+        user_id: int,
         page: int = 1,
         limit: int = 20,
         subject_id: Optional[int] = None,
         topic: Optional[str] = None,
         source: Optional[str] = None,
     ):
-        query = self.filtered(self.db.query(QuestionModel), subject_id, topic, source)
-        total = query.count()
-        total_pages = (total + limit - 1) // limit
+        batches, total = self.queue(user_id, subject_id, topic, source, limit)
+        total_pages = len(batches)
         page = min(page, total_pages or 1)
-        questions = (
-            query.options(selectinload(QuestionModel.options), selectinload(QuestionModel.subject))
-            .order_by(QuestionModel.id)
-            .offset((page - 1) * limit)
-            .limit(limit)
-            .all()
-        )
+        ids = batches[page-1] if batches else []
+        rows = (self.db.query(QuestionModel)
+                .options(selectinload(QuestionModel.options), selectinload(QuestionModel.subject))
+                .filter(QuestionModel.id.in_(ids)).all()) if ids else []
+        indexed = {row.id: row for row in rows}
+        questions = [indexed[i] for i in ids if i in indexed]
         return {"items": questions, "total": total, "page": page, "limit": limit, "total_pages": total_pages}
 
     def list_topics(self, subject_id=None):
