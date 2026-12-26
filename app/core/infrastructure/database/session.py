@@ -41,6 +41,8 @@ def init_db() -> None:
     """Cria todas as tabelas se não existirem."""
     try:
         Base.metadata.create_all(bind=engine)
+        from .training import apply_audit
+        print("Questões de treino conferidas", apply_audit(engine))
     except OperationalError as exc:
         reason = str(exc.orig).lower()
         if "tenant/user" in reason and "not found" in reason:
